@@ -56,17 +56,33 @@ button{font:600 16px "Red Hat Text",sans-serif;min-height:48px;padding:0 22px;bo
 section h2{font-size:26px;margin-bottom:4px}
 .hidden{display:none}
 footer{font-size:13px;color:var(--mute)}
-@media(max-width:600px){.idcard{grid-template-columns:1fr}}
+.more{background:none;color:var(--acc);padding:0;min-height:32px;font-size:15px;margin-top:4px}
+.mode{display:inline-flex;background:#1c3470;border-radius:12px;padding:4px;margin-bottom:14px}
+.mode button{background:none;min-height:40px;padding:0 18px;font-weight:500;color:#c9d3ee}
+.mode button[aria-pressed=true]{background:#fff;color:var(--band);font-weight:600}
+.dhead h2{font-size:clamp(30px,5vw,44px);line-height:1.05;color:var(--acc)}
+.alts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:14px;color:var(--mute);align-items:center}
+.alts button{min-height:36px;padding:0 12px;font-size:14px;font-weight:500;background:light-dark(#eef1f9,#1a2650);color:var(--ink)}
+.glist{list-style:none;padding:0!important;margin:0}
+.glist li{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.glist li:first-child{border-top:0}
+.glist button{min-height:40px;padding:0 10px;font-weight:700;font-family:"Red Hat Display",sans-serif;background:light-dark(#eef1f9,#1a2650);color:var(--ink);text-align:left}
+.glist .gname{font-size:14px;color:var(--mute)}
+.meter{height:8px;border-radius:4px;background:light-dark(#e6eaf4,#1a2650);margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.glist .sc{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+@media(max-width:600px){.idcard{grid-template-columns:1fr}.glist li{grid-template-columns:6em minmax(0,1fr) 2.8em;gap:8px}}
 </style>
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <h1>Look up any human gene, explained in plain language</h1>
-  <p>Type a gene name. GeneDesk pulls live data from NCBI, Ensembl and UniProt, explains what it means, and links you to the right page on every major database: UCSC, GenBank, GTEx and more.</p>
-  <form id="f"><label for="q" class="hidden">Gene name</label>
+  <h1>Look up any human gene or disease, explained in plain language</h1>
+  <p>GeneDesk pulls live data from NCBI, Ensembl, UniProt and Open Targets, explains what it means, and links you to the right page on every major database: UCSC, GenBank, GTEx and more.</p>
+  <div class="mode" role="group" aria-label="Search type"><button type="button" id="mGene" aria-pressed="true">Search a gene</button><button type="button" id="mDis" aria-pressed="false">Search a disease</button></div>
+  <form id="f"><label for="q" class="hidden">Search</label>
     <input id="q" placeholder="e.g. TP53, BRCA1, SPTLC1, APC" autocomplete="off" spellcheck="false">
     <button>Look it up</button></form>
-  <div class="chips">Try: <button data-g="TP53">TP53</button><button data-g="BRCA1">BRCA1</button><button data-g="APC">APC</button><button data-g="CERS2">CERS2</button><button data-g="PKP2">PKP2</button></div>
+  <div class="chips" id="chips"></div>
 </div></header>
 
 <main class="band"><div class="wrap">
@@ -88,8 +104,18 @@ footer{font-size:13px;color:var(--mute)}
       <p class="status">Each link opens the exact page for this gene. The line under it says what you'll find there.</p>
       <div class="links" id="links"></div></section>
   </div>
+  <div id="dout" class="hidden">
+    <div class="card dhead"><h2 id="dname"></h2><p id="ddesc"></p><div class="alts" id="dalts"></div></div>
+    <div class="grid" style="grid-template-columns:minmax(0,1fr)">
+      <div class="card"><h3>Genes most strongly linked to this disease</h3>
+        <p class="why">Ranked by Open Targets' association score, from 0 to 1. It combines evidence from genetics, research papers, animal studies and approved drugs. Higher means stronger evidence. Tap a gene to see its full profile.</p>
+        <ul class="glist" id="glist"></ul><div class="src" id="dcount"></div></div>
+    </div>
+    <section style="margin-top:36px"><h2>Go deeper: this disease on each database</h2>
+      <div class="links" id="dlinks"></div></section>
+  </div>
 </div></main>
-<footer class="band"><div class="wrap">GeneDesk prototype. Data from MyGene.info (aggregating NCBI Gene, Ensembl, GO) and UniProt REST API, fetched live. Human genes only, GRCh38 coordinates. Not medical advice.</div></footer>
+<footer class="band"><div class="wrap">GeneDesk prototype. Data from MyGene.info (aggregating NCBI Gene, Ensembl, GO), the UniProt REST API and the Open Targets Platform, fetched live. Human genes only, GRCh38 coordinates. Not medical advice.</div></footer>
 
 <script>
 {
@@ -100,6 +126,18 @@ const CHR={1:248.96,2:242.19,3:198.3,4:190.21,5:181.54,6:170.81,7:159.35,8:145.1
 const TYPE={'protein-coding':'Protein-coding: makes a protein','ncRNA':'Non-coding RNA: makes RNA, not protein','pseudo':'Pseudogene: a broken copy of a gene'};
 
 function status(msg,err){const s=$('status');s.textContent=msg;s.className='status'+(err?' err':'');s.classList.remove('hidden')}
+// Show the first couple of sentences, with a "Show more" toggle for the rest
+function shortText(el,text,n=2){
+  const parts=String(text).split(/(?<=[.!?])\s+(?=[A-Z(])/);
+  el.textContent='';
+  const p=document.createElement('span'); p.textContent=parts.slice(0,n).join(' '); el.appendChild(p);
+  if(parts.length<=n) return;
+  const rest=document.createElement('span'); rest.textContent=' '+parts.slice(n).join(' '); rest.hidden=true; el.appendChild(rest);
+  const b=document.createElement('button'); b.type='button'; b.className='more'; b.textContent='Show more';
+  b.addEventListener('click',()=>{rest.hidden=!rest.hidden;b.textContent=rest.hidden?'Show more':'Show less'});
+  el.appendChild(document.createElement('br')); el.appendChild(b);
+}
+const cleanNCBI=s=>String(s).replace(/\s*\[provided by[^\]]*\]\.?/gi,'').replace(/\s*\((PMIDs?|PubMed)[^)]*\)/gi,'').trim();
 function list(el,items,empty){el.innerHTML=items.length?items.map(i=>'<li>'+esc(i)+'</li>').join(''):'<li>'+esc(empty)+'</li>'}
 
 function links(g,u){
@@ -126,13 +164,14 @@ function pickPos(g){const p=arr(g.genomic_pos).find(x=>CHR[x.chr])||arr(g.genomi
 
 async function lookup(term){
   term=term.trim(); if(!term) return;
-  $('q').value=term; $('out').classList.add('hidden'); status('Looking up '+term+'…');
+  setMode('gene'); $('q').value=term; $('out').classList.add('hidden'); $('dout').classList.add('hidden'); status('Looking up '+term+'…');
+  setHash(term);
   try{
     const fields='symbol,name,summary,type_of_gene,alias,genomic_pos,ensembl.gene,uniprot,go.BP,MIM,entrezgene';
     const r=await fetch(`https://mygene.info/v3/query?q=${encodeURIComponent('symbol:'+term+' OR alias:'+term)}&species=human&fields=${fields}&size=5`);
     if(!r.ok) throw new Error('MyGene.info returned '+r.status);
     const hits=(await r.json()).hits||[];
-    if(!hits.length){status('No human gene found for "'+term+'". Check the spelling, or try the official symbol (e.g. TP53, not p53).',true);return}
+    if(!hits.length){status('No human gene found for "'+term+'". Check the spelling, or try the official symbol (e.g. TP53). Looking for a disease? Switch to "Search a disease".',true);return}
     const g=hits.find(h=>(h.symbol||'').toUpperCase()===term.toUpperCase())||hits[0];
     render(g);
     const sp=g.uniprot?.['Swiss-Prot']; const u=arr(sp)[0]; links(g,u);
@@ -155,7 +194,8 @@ function render(g){
     $('chrnote').textContent=`Sits at position ${mb.toFixed(2)} million, spans ${kb} thousand DNA letters, read from the ${p.strand===1?'forward':'reverse'} strand.`;
     $('chrbar').classList.remove('hidden');
   }else{$('chrlabel').textContent='Location not available';$('chrbar').classList.add('hidden');$('chrnote').textContent=''}
-  $('summary').textContent=g.summary||'NCBI has no written summary for this gene yet. That usually means it is less studied. Try the UniProt panel or PubMed.';
+  if(g.summary) shortText($('summary'),cleanNCBI(g.summary));
+  else $('summary').textContent='NCBI has no written summary for this gene yet. That usually means it is less studied. Try the UniProt panel or PubMed.';
   const bp=[...new Set(arr(g.go?.BP).map(x=>x.term))].slice(0,8);
   list($('go'),bp,'No processes recorded');
   $('alias').textContent=arr(g.alias).join(', ')||'No other names recorded.';
@@ -168,7 +208,8 @@ async function loadProtein(acc){
     if(!r.ok) throw 0;
     const c=(await r.json()).comments||[];
     const fn=c.filter(x=>x.commentType==='FUNCTION').flatMap(x=>arr(x.texts).map(t=>t.value)).join(' ');
-    $('func').textContent=fn?fn.replace(/\s*\(PubMed:[^)]*\)/g,''):'UniProt has no function description for this protein.';
+    if(fn) shortText($('func'),fn.replace(/\s*\(PubMed:[^)]*\)/g,''));
+    else $('func').textContent='UniProt has no function description for this protein.';
     const loc=[...new Set(c.filter(x=>x.commentType==='SUBCELLULAR LOCATION').flatMap(x=>arr(x.subcellularLocations).map(l=>l.location?.value)).filter(Boolean))];
     list($('loc'),loc,'Not recorded');
     const dis=c.filter(x=>x.commentType==='DISEASE'&&x.disease).map(x=>x.disease.diseaseId+(x.disease.acronym?' ('+x.disease.acronym+')':''));
@@ -176,9 +217,80 @@ async function loadProtein(acc){
   }catch(e){$('func').textContent='Could not load protein details from UniProt right now.';list($('loc'),[],'Unavailable');list($('dis'),[],'Unavailable')}
 }
 
-$('f').addEventListener('submit',e=>{e.preventDefault();lookup($('q').value)});
-document.querySelectorAll('[data-g]').forEach(b=>b.addEventListener('click',()=>lookup(b.dataset.g)));
-const h=location.hash.slice(1); if(h) lookup(decodeURIComponent(h));
+// ---------- Disease search (Open Targets Platform) ----------
+const OT='https://api.platform.opentargets.org/api/v4/graphql';
+async function ot(query,variables){
+  const r=await fetch(OT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
+  if(!r.ok) throw new Error('Open Targets returned '+r.status);
+  const j=await r.json(); if(j.errors) throw new Error(j.errors[0].message); return j.data;
+}
+async function diseaseSearch(term){
+  term=term.trim(); if(!term) return;
+  setMode('disease'); $('q').value=term; $('out').classList.add('hidden'); $('dout').classList.add('hidden'); status('Searching for '+term+'…');
+  try{
+    const d=await ot(`query($q:String!){search(queryString:$q,entityNames:["disease"],page:{index:0,size:6}){hits{id name}}}`,{q:term});
+    const hits=d.search?.hits||[];
+    if(!hits.length){status('No disease found for "'+term+'". Try a broader or more common name, e.g. "breast cancer" or "cardiomyopathy".',true);return}
+    await diseaseShow(hits[0].id,hits.slice(1));
+  }catch(e){status('Could not reach Open Targets ('+e.message+'). Check your internet connection and try again.',true)}
+}
+async function diseaseShow(id,alts=[]){
+  setMode('disease'); status('Loading disease…'); $('out').classList.add('hidden');
+  try{
+    const d=await ot(`query($id:String!){disease(efoId:$id){id name description associatedTargets(page:{index:0,size:15}){count rows{score target{approvedSymbol approvedName}}}}}`,{id});
+    const x=d.disease; if(!x){status('That disease could not be loaded.',true);return}
+    $('q').value=x.name; setHash('disease='+x.id);
+    $('dname').textContent=x.name;
+    if(x.description) shortText($('ddesc'),x.description,2); else $('ddesc').textContent='No description available.';
+    const altBox=$('dalts'); altBox.innerHTML='';
+    if(alts.length){
+      altBox.append('Did you mean: ');
+      alts.forEach(a=>{const b=document.createElement('button');b.type='button';b.textContent=a.name;b.addEventListener('click',()=>diseaseShow(a.id));altBox.appendChild(b)});
+    }
+    const rows=x.associatedTargets?.rows||[];
+    const gl=$('glist'); gl.innerHTML='';
+    if(!rows.length) gl.innerHTML='<li>No linked genes found.</li>';
+    rows.forEach(r=>{
+      const li=document.createElement('li');
+      const b=document.createElement('button'); b.type='button'; b.textContent=r.target.approvedSymbol; b.addEventListener('click',()=>{lookup(r.target.approvedSymbol);scrollTo(0,0)});
+      const mid=document.createElement('div'); const nm=document.createElement('div'); nm.className='gname'; nm.textContent=r.target.approvedName;
+      const m=document.createElement('div'); m.className='meter'; const i=document.createElement('i'); i.style.width=(r.score*100).toFixed(0)+'%'; m.appendChild(i); mid.append(nm,m);
+      const sc=document.createElement('div'); sc.className='sc'; sc.textContent=r.score.toFixed(2);
+      li.append(b,mid,sc); gl.appendChild(li);
+    });
+    $('dcount').textContent=`Showing the top ${rows.length} of ${(x.associatedTargets?.count||0).toLocaleString()} genes with any evidence. Source: Open Targets Platform`;
+    const n=encodeURIComponent(x.name);
+    const L=[
+      ['Open Targets',`https://platform.opentargets.org/disease/${x.id}/associations`,'The full ranked list of linked genes, with the evidence behind each.'],
+      ['ClinVar',`https://www.ncbi.nlm.nih.gov/clinvar/?term=${n}`,'Genetic variants reported in patients with this condition.'],
+      ['OMIM',`https://omim.org/search?search=${n}`,'Expert summaries of the inherited forms of this condition.'],
+      ['GWAS Catalog',`https://www.ebi.ac.uk/gwas/search?query=${n}`,'Large population studies linking common DNA variants to this disease.'],
+      ['ClinicalTrials.gov',`https://clinicaltrials.gov/search?cond=${n}`,'Clinical trials currently testing treatments for this condition.'],
+      ['PubMed',`https://pubmed.ncbi.nlm.nih.gov/?term=${n}`,'Research papers about this disease.']
+    ];
+    $('dlinks').innerHTML=L.map(([t,h,dd])=>`<a href="${esc(h)}" target="_blank" rel="noopener"><b>${esc(t)} ↗</b><span>${esc(dd)}</span></a>`).join('');
+    $('status').classList.add('hidden'); $('dout').classList.remove('hidden');
+  }catch(e){status('Could not load this disease ('+e.message+').',true)}
+}
+
+// ---------- Mode, chips, hash ----------
+let mode='gene';
+const CHIPS={gene:['TP53','BRCA1','APC','CERS2','PKP2'],disease:['colorectal cancer','arrhythmogenic cardiomyopathy','breast cancer','type 2 diabetes',"Alzheimer's disease"]};
+function setMode(m){
+  if(m===mode&&$('chips').childElementCount) return;
+  mode=m;
+  $('mGene').setAttribute('aria-pressed',m==='gene'); $('mDis').setAttribute('aria-pressed',m==='disease');
+  $('q').placeholder=m==='gene'?'e.g. TP53, BRCA1, SPTLC1, APC':'e.g. colorectal cancer, cardiomyopathy';
+  const c=$('chips'); c.textContent='Try: ';
+  CHIPS[m].forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.addEventListener('click',()=>m==='gene'?lookup(t):diseaseSearch(t));c.appendChild(b)});
+}
+function setHash(h){try{history.replaceState(null,'','#'+encodeURIComponent(h).replace(/%3D/g,'='))}catch(e){}}
+$('mGene').addEventListener('click',()=>{setMode('gene');$('q').value='';$('q').focus()});
+$('mDis').addEventListener('click',()=>{setMode('disease');$('q').value='';$('q').focus()});
+$('f').addEventListener('submit',e=>{e.preventDefault();mode==='gene'?lookup($('q').value):diseaseSearch($('q').value)});
+mode='';setMode('gene');
+const h=decodeURIComponent(location.hash.slice(1));
+if(h.startsWith('disease=')) diseaseShow(h.slice(8)); else if(h) lookup(h);
 }
 </script>
 </body>
