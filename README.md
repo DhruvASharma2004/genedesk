@@ -1,0 +1,27 @@
+# GeneDesk
+
+Look up any human gene and get a plain-language summary, pulled live from public databases, plus direct links to that gene's page on every major bioinformatics platform.
+
+**Who it's for:** students, wet-lab scientists without coding experience, and curious non-scientists who find NCBI, UCSC, Ensembl and UniProt hard to navigate.
+
+## What it shows
+- Gene identity: symbol, full name, gene type, chromosome position (GRCh38)
+- What the gene does (NCBI RefSeq summary)
+- What its protein does, where it works in the cell, and linked diseases (UniProt)
+- Biological processes (Gene Ontology)
+- One-click links to NCBI Gene, GenBank/RefSeq, UCSC Genome Browser, Ensembl, UniProt, AlphaFold, GTEx, Human Protein Atlas, ClinVar, OMIM, GeneCards and PubMed
+
+## How to use
+Open `index.html` in any modern browser, or visit the GitHub Pages site. No install, no login, no server. Every lookup goes directly from your browser to the public APIs.
+
+## Data sources
+- [MyGene.info](https://mygene.info) (aggregates NCBI Gene, Ensembl, Gene Ontology)
+- [UniProt REST API](https://rest.uniprot.org)
+
+GeneDesk stores no data and uses only public databases. It is not medical advice.
+
+## Status
+Early prototype. Human genes only.
+
+## License
+MIT

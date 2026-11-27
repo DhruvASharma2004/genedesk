@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeneDesk — genes in plain language</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clear, teacherly — a lab poster that a layperson can read
+   IDEA: a gene "ID card" printed for a poster session
+   PICTURE: a chromosome bar with the gene's position marked
+   COLOUR+TYPE: oxford blue band, white panels, magenta for the answer; Red Hat
+   LAYOUT: search band on top, ID card, then plain-language panels, then source links */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e8ecf7);
+--mute:light-dark(#4a5677,#a5b0cf);--line:light-dark(#dde3f0,#22305a);--band:#0b1f4b;--acc:#e0115f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;text-wrap:balance}
+a{color:inherit}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{background:var(--band);color:#fff}
+header h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:700}
+header p{color:#c9d3ee;max-width:62ch;margin:10px 0 22px}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1 1 240px;font:inherit;font-size:17px;padding:12px 16px;border-radius:10px;border:2px solid transparent;min-height:48px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{font:600 16px "Red Hat Text",sans-serif;min-height:48px;padding:0 22px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;font-size:14px;color:#c9d3ee}
+.chips button{min-height:36px;padding:0 14px;background:#1c3470;font-weight:500;font-size:14px}
+.status{color:var(--mute);margin:0}
+.status.err{color:var(--acc)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px)}
+.idcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:center}
+.sym{font:700 clamp(40px,7vw,64px)/1 "Red Hat Display",sans-serif;color:var(--acc)}
+.fullname{font-size:19px;margin-top:6px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tag{font-size:13px;padding:3px 10px;border-radius:99px;background:light-dark(#eef1f9,#1a2650);color:var(--mute)}
+.chr{font-size:14px;color:var(--mute)}
+.chrbar{position:relative;height:34px;border-radius:17px;background:linear-gradient(180deg,light-dark(#d7def0,#2a3a6c),light-dark(#b9c4e2,#1d2b57));margin:10px 0 6px;overflow:hidden}
+.mark{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;background:var(--acc);border-radius:3px;box-shadow:0 0 0 3px light-dark(#fff,#0f1a3a)}
+@media (prefers-reduced-motion:no-preference){.mark{animation:drop .6s ease-out}@keyframes drop{from{transform:translateY(-30px);opacity:0}}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;margin-top:18px}
+.card h3{font-size:19px;margin-bottom:4px}
+.why{font-size:14px;color:var(--mute);margin:0 0 10px}
+.card ul{margin:0;padding-left:20px}
+.src{font-size:13px;color:var(--mute);margin-top:10px}
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px;margin-top:14px}
+.links a{display:block;text-decoration:none;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+.links a:hover{border-color:var(--acc)}
+.links b{display:block;font-family:"Red Hat Display",sans-serif}
+.links span{font-size:14px;color:var(--mute)}
+section h2{font-size:26px;margin-bottom:4px}
+.hidden{display:none}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:600px){.idcard{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Look up any human gene, explained in plain language</h1>
+  <p>Type a gene name. GeneDesk pulls live data from NCBI, Ensembl and UniProt, explains what it means, and links you to the right page on every major database: UCSC, GenBank, GTEx and more.</p>
+  <form id="f"><label for="q" class="hidden">Gene name</label>
+    <input id="q" placeholder="e.g. TP53, BRCA1, SPTLC1, APC" autocomplete="off" spellcheck="false">
+    <button>Look it up</button></form>
+  <div class="chips">Try: <button data-g="TP53">TP53</button><button data-g="BRCA1">BRCA1</button><button data-g="APC">APC</button><button data-g="CERS2">CERS2</button><button data-g="PKP2">PKP2</button></div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <p id="status" class="status">Search for a gene to get started. Nothing is stored; every lookup goes straight to the public databases.</p>
+  <div id="out" class="hidden">
+    <div class="card idcard">
+      <div><div class="sym" id="sym"></div><div class="fullname" id="name"></div><div class="tags" id="tags"></div></div>
+      <div><div class="chr" id="chrlabel"></div><div class="chrbar" id="chrbar"><div class="mark" id="mark"></div></div><div class="chr" id="chrnote"></div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>What this gene does</h3><p class="why">The official summary curated by NCBI's RefSeq team.</p><p id="summary"></p><div class="src">Source: NCBI Gene</div></div>
+      <div class="card"><h3>What its protein does</h3><p class="why">Most genes are instructions for building a protein. This is what that protein does in the cell.</p><p id="func"></p><div class="src">Source: UniProt</div></div>
+      <div class="card"><h3>Where in the cell</h3><p class="why">Which part of the cell the protein works in.</p><ul id="loc"></ul><div class="src">Source: UniProt</div></div>
+      <div class="card"><h3>Linked diseases</h3><p class="why">Conditions where changes (mutations) in this gene are known to play a role.</p><ul id="dis"></ul><div class="src">Source: UniProt</div></div>
+      <div class="card"><h3>Biological processes</h3><p class="why">Gene Ontology (GO) terms: a standard vocabulary for the jobs genes take part in.</p><ul id="go"></ul><div class="src">Source: Gene Ontology via MyGene.info</div></div>
+      <div class="card"><h3>Also known as</h3><p class="why">Older or alternative names. Useful when searching papers.</p><p id="alias"></p></div>
+    </div>
+    <section style="margin-top:36px"><h2>Go deeper: this gene on each database</h2>
+      <p class="status">Each link opens the exact page for this gene. The line under it says what you'll find there.</p>
+      <div class="links" id="links"></div></section>
+  </div>
+</div></main>
+<footer class="band"><div class="wrap">GeneDesk prototype. Data from MyGene.info (aggregating NCBI Gene, Ensembl, GO) and UniProt REST API, fetched live. Human genes only, GRCh38 coordinates. Not medical advice.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arr=x=>x==null?[]:Array.isArray(x)?x:[x];
+const CHR={1:248.96,2:242.19,3:198.3,4:190.21,5:181.54,6:170.81,7:159.35,8:145.14,9:138.39,10:133.8,11:135.09,12:133.28,13:114.36,14:107.04,15:101.99,16:90.34,17:83.26,18:80.37,19:58.62,20:64.44,21:46.71,22:50.82,X:156.04,Y:57.23,MT:0.017};
+const TYPE={'protein-coding':'Protein-coding: makes a protein','ncRNA':'Non-coding RNA: makes RNA, not protein','pseudo':'Pseudogene: a broken copy of a gene'};
+
+function status(msg,err){const s=$('status');s.textContent=msg;s.className='status'+(err?' err':'');s.classList.remove('hidden')}
+function list(el,items,empty){el.innerHTML=items.length?items.map(i=>'<li>'+esc(i)+'</li>').join(''):'<li>'+esc(empty)+'</li>'}
+
+function links(g,u){
+  const s=encodeURIComponent(g.symbol), ens=arr(g.ensembl)[0]?.gene, pos=pickPos(g);
+  const ucscPos=pos?`chr${pos.chr}:${pos.start}-${pos.end}`:g.symbol;
+  const L=[
+    ['NCBI Gene',`https://www.ncbi.nlm.nih.gov/gene/${g._id}`,'The official gene record: summary, location, related papers.'],
+    ['GenBank / RefSeq',`https://www.ncbi.nlm.nih.gov/nuccore/?term=${s}%5Bgene%5D+AND+human%5Borgn%5D+AND+refseq%5Bfilter%5D`,'The actual DNA and RNA sequences, ready to download (FASTA).'],
+    ['UCSC Genome Browser',`https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${encodeURIComponent(ucscPos)}`,'See the gene on the chromosome, with its exons, variants and conservation.'],
+    ens&&['Ensembl',`https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=${ens}`,'Transcripts, variants and comparisons with other species.'],
+    u&&['UniProt',`https://www.uniprot.org/uniprotkb/${u}/entry`,'Everything about the protein: function, structure, modifications.'],
+    u&&['AlphaFold',`https://alphafold.ebi.ac.uk/entry/${u}`,'A predicted 3D structure of the protein.'],
+    ['GTEx Portal',`https://gtexportal.org/home/gene/${s}`,'Which human tissues use this gene the most.'],
+    ens&&['Human Protein Atlas',`https://www.proteinatlas.org/${ens}`,'Where the protein shows up in tissues, cells and cancers.'],
+    ['ClinVar',`https://www.ncbi.nlm.nih.gov/clinvar/?term=${s}%5Bgene%5D`,'Known variants in this gene and whether they cause disease.'],
+    g.MIM&&['OMIM',`https://omim.org/entry/${g.MIM}`,'Expert-written summaries of genetic disorders linked to this gene.'],
+    ['GeneCards',`https://www.genecards.org/cgi-bin/carddisp.pl?gene=${s}`,'A one-page digest combining many databases.'],
+    ['PubMed',`https://pubmed.ncbi.nlm.nih.gov/?term=${s}`,'Research papers that mention this gene.']
+  ].filter(Boolean);
+  $('links').innerHTML=L.map(([n,h,d])=>`<a href="${esc(h)}" target="_blank" rel="noopener"><b>${esc(n)} ↗</b><span>${esc(d)}</span></a>`).join('');
+}
+
+function pickPos(g){const p=arr(g.genomic_pos).find(x=>CHR[x.chr])||arr(g.genomic_pos)[0];return p||null}
+
+async function lookup(term){
+  term=term.trim(); if(!term) return;
+  $('q').value=term; $('out').classList.add('hidden'); status('Looking up '+term+'…');
+  try{
+    const fields='symbol,name,summary,type_of_gene,alias,genomic_pos,ensembl.gene,uniprot,go.BP,MIM,entrezgene';
+    const r=await fetch(`https://mygene.info/v3/query?q=${encodeURIComponent('symbol:'+term+' OR alias:'+term)}&species=human&fields=${fields}&size=5`);
+    if(!r.ok) throw new Error('MyGene.info returned '+r.status);
+    const hits=(await r.json()).hits||[];
+    if(!hits.length){status('No human gene found for "'+term+'". Check the spelling, or try the official symbol (e.g. TP53, not p53).',true);return}
+    const g=hits.find(h=>(h.symbol||'').toUpperCase()===term.toUpperCase())||hits[0];
+    render(g);
+    const sp=g.uniprot?.['Swiss-Prot']; const u=arr(sp)[0]; links(g,u);
+    if(u) loadProtein(u); else {$('func').textContent='No reviewed protein entry. This gene may not make a protein.';list($('loc'),[],'Not applicable');list($('dis'),[],'None listed in UniProt')}
+    status(g.symbol!==term.toUpperCase()?`Showing ${g.symbol} (matched "${term}").`:'');
+    if(!$('status').textContent) $('status').classList.add('hidden');
+    $('out').classList.remove('hidden');
+  }catch(e){status('Could not reach the databases ('+e.message+'). Check your internet connection and try again.',true)}
+}
+
+function render(g){
+  $('sym').textContent=g.symbol; $('name').textContent=g.name||'';
+  const tags=[TYPE[g.type_of_gene]||g.type_of_gene,'NCBI ID '+g._id,arr(g.ensembl)[0]?.gene].filter(Boolean);
+  $('tags').innerHTML=tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('');
+  const p=pickPos(g);
+  if(p&&CHR[p.chr]){
+    const mb=p.start/1e6, kb=((p.end-p.start)/1e3).toFixed(1);
+    $('chrlabel').textContent=`Chromosome ${p.chr} · ${CHR[p.chr]} million letters long`;
+    $('mark').style.left=Math.min(99,Math.max(1,mb/CHR[p.chr]*100))+'%';
+    $('chrnote').textContent=`Sits at position ${mb.toFixed(2)} million, spans ${kb} thousand DNA letters, read from the ${p.strand===1?'forward':'reverse'} strand.`;
+    $('chrbar').classList.remove('hidden');
+  }else{$('chrlabel').textContent='Location not available';$('chrbar').classList.add('hidden');$('chrnote').textContent=''}
+  $('summary').textContent=g.summary||'NCBI has no written summary for this gene yet. That usually means it is less studied. Try the UniProt panel or PubMed.';
+  const bp=[...new Set(arr(g.go?.BP).map(x=>x.term))].slice(0,8);
+  list($('go'),bp,'No processes recorded');
+  $('alias').textContent=arr(g.alias).join(', ')||'No other names recorded.';
+  $('func').textContent='Loading protein details…'; list($('loc'),[],'Loading…'); list($('dis'),[],'Loading…');
+}
+
+async function loadProtein(acc){
+  try{
+    const r=await fetch(`https://rest.uniprot.org/uniprotkb/${encodeURIComponent(acc)}?format=json&fields=cc_function,cc_subcellular_location,cc_disease`);
+    if(!r.ok) throw 0;
+    const c=(await r.json()).comments||[];
+    const fn=c.filter(x=>x.commentType==='FUNCTION').flatMap(x=>arr(x.texts).map(t=>t.value)).join(' ');
+    $('func').textContent=fn?fn.replace(/\s*\(PubMed:[^)]*\)/g,''):'UniProt has no function description for this protein.';
+    const loc=[...new Set(c.filter(x=>x.commentType==='SUBCELLULAR LOCATION').flatMap(x=>arr(x.subcellularLocations).map(l=>l.location?.value)).filter(Boolean))];
+    list($('loc'),loc,'Not recorded');
+    const dis=c.filter(x=>x.commentType==='DISEASE'&&x.disease).map(x=>x.disease.diseaseId+(x.disease.acronym?' ('+x.disease.acronym+')':''));
+    list($('dis'),dis,'No diseases listed in UniProt. Check ClinVar and OMIM below.');
+  }catch(e){$('func').textContent='Could not load protein details from UniProt right now.';list($('loc'),[],'Unavailable');list($('dis'),[],'Unavailable')}
+}
+
+$('f').addEventListener('submit',e=>{e.preventDefault();lookup($('q').value)});
+document.querySelectorAll('[data-g]').forEach(b=>b.addEventListener('click',()=>lookup(b.dataset.g)));
+const h=location.hash.slice(1); if(h) lookup(decodeURIComponent(h));
+}
+</script>
+</body>
+</html>
