@@ -231,7 +231,7 @@ async function diseaseSearch(term){
     const d=await ot(`query($q:String!){search(queryString:$q,entityNames:["disease"],page:{index:0,size:6}){hits{id name}}}`,{q:term});
     const hits=d.search?.hits||[];
     if(!hits.length){status('No disease found for "'+term+'". Try a broader or more common name, e.g. "breast cancer" or "cardiomyopathy".',true);return}
-    await diseaseShow(hits[0].id,hits.slice(1));
+    await diseaseShow(hits[0].id,hits.slice(1,4));
   }catch(e){status('Could not reach Open Targets ('+e.message+'). Check your internet connection and try again.',true)}
 }
 async function diseaseShow(id,alts=[]){
