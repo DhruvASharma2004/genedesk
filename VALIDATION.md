@@ -62,7 +62,7 @@ Checked whether well-known causal genes appear in GeneDesk's top 15.
 | Open Targets | ✓ |
 | GWAS Catalog | ✓ |
 | ClinicalTrials.gov | ✓ 10,441 studies |
-| UCSC Genome Browser | Not confirmed: UCSC shows a bot check to automated browsers. URL uses the standard hg38 position format. |
+| UCSC Genome Browser | ✓ Coordinates confirmed via the UCSC API: hg38 chr17:7,661,779–7,687,546 holds TP53 (28 RefSeq transcripts; WRAP53 overlaps it). The browser page itself shows a bot check to automated browsers. |
 
 ## 5. Layout
 Phone width (375 px): no horizontal scrolling; gene list and disease cards readable.
