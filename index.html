@@ -80,7 +80,7 @@ footer{font-size:13px;color:var(--mute)}
   <p>GeneDesk pulls live data from NCBI, Ensembl, UniProt and Open Targets, explains what it means, and links you to the right page on every major database: UCSC, GenBank, GTEx and more.</p>
   <div class="mode" role="group" aria-label="Search type"><button type="button" id="mGene" aria-pressed="true">Search a gene</button><button type="button" id="mDis" aria-pressed="false">Search a disease</button></div>
   <form id="f"><label for="q" class="hidden">Search</label>
-    <input id="q" placeholder="e.g. TP53, BRCA1, SPTLC1, APC" autocomplete="off" spellcheck="false">
+    <input id="q" placeholder="e.g. TP53, BRCA1, CFTR, APOE" autocomplete="off" spellcheck="false">
     <button>Look it up</button></form>
   <div class="chips" id="chips"></div>
 </div></header>
@@ -235,7 +235,7 @@ async function diseaseSearch(term){
   try{
     const d=await ot(`query($q:String!){search(queryString:$q,entityNames:["disease"],page:{index:0,size:6}){hits{id name}}}`,{q:term});
     const hits=d.search?.hits||[];
-    if(!hits.length){status('No disease found for "'+term+'". Try a broader or more common name, e.g. "breast cancer" or "cardiomyopathy".',true);return}
+    if(!hits.length){status('No disease found for "'+term+'". Try a broader or more common name, e.g. "breast cancer" or "epilepsy".',true);return}
     await diseaseShow(hits[0].id,hits.slice(1,4));
   }catch(e){status('Could not reach Open Targets ('+e.message+'). Check your internet connection and try again.',true)}
 }
@@ -280,12 +280,12 @@ async function diseaseShow(id,alts=[]){
 
 // ---------- Mode, chips, hash ----------
 let mode='gene';
-const CHIPS={gene:['TP53','BRCA1','APC','CERS2','PKP2'],disease:['colorectal cancer','arrhythmogenic cardiomyopathy','breast cancer','type 2 diabetes',"Alzheimer's disease"]};
+const CHIPS={gene:['TP53','BRCA1','CFTR','HTT','APOE'],disease:["Alzheimer's disease",'breast cancer','cystic fibrosis','type 2 diabetes',"Parkinson's disease"]};
 function setMode(m){
   if(m===mode&&$('chips').childElementCount) return;
   mode=m;
   $('mGene').setAttribute('aria-pressed',m==='gene'); $('mDis').setAttribute('aria-pressed',m==='disease');
-  $('q').placeholder=m==='gene'?'e.g. TP53, BRCA1, SPTLC1, APC':'e.g. colorectal cancer, cardiomyopathy';
+  $('q').placeholder=m==='gene'?'e.g. TP53, BRCA1, CFTR, APOE':"e.g. Alzheimer's disease, cystic fibrosis";
   const c=$('chips'); c.textContent='Try: ';
   CHIPS[m].forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.addEventListener('click',()=>m==='gene'?lookup(t):diseaseSearch(t));c.appendChild(b)});
 }
