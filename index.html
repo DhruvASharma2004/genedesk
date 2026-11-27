@@ -188,10 +188,15 @@ function render(g){
   $('tags').innerHTML=tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('');
   const p=pickPos(g);
   if(p&&CHR[p.chr]){
-    const mb=p.start/1e6, kb=((p.end-p.start)/1e3).toFixed(1);
-    $('chrlabel').textContent=`Chromosome ${p.chr} · ${CHR[p.chr]} million letters long`;
+    const mb=p.start/1e6, kb=((p.end-p.start)/1e3).toFixed(1), strand=p.strand===1?'forward':'reverse';
     $('mark').style.left=Math.min(99,Math.max(1,mb/CHR[p.chr]*100))+'%';
-    $('chrnote').textContent=`Sits at position ${mb.toFixed(2)} million, spans ${kb} thousand DNA letters, read from the ${p.strand===1?'forward':'reverse'} strand.`;
+    if(p.chr==='MT'){
+      $('chrlabel').textContent='Mitochondrial DNA · 16,569 letters long (inherited from the mother)';
+      $('chrnote').textContent=`Sits at position ${p.start.toLocaleString()}, spans ${(p.end-p.start).toLocaleString()} DNA letters, read from the ${strand} strand.`;
+    }else{
+      $('chrlabel').textContent=`Chromosome ${p.chr} · ${CHR[p.chr]} million letters long`;
+      $('chrnote').textContent=`Sits at position ${mb.toFixed(2)} million, spans ${kb} thousand DNA letters, read from the ${strand} strand.`;
+    }
     $('chrbar').classList.remove('hidden');
   }else{$('chrlabel').textContent='Location not available';$('chrbar').classList.add('hidden');$('chrnote').textContent=''}
   if(g.summary) shortText($('summary'),cleanNCBI(g.summary));
