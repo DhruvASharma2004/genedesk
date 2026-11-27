@@ -12,7 +12,7 @@ Look up any human gene or disease and get a plain-language summary, pulled live 
 - One-click links to NCBI Gene, GenBank/RefSeq, UCSC Genome Browser, Ensembl, UniProt, AlphaFold, GTEx, Human Protein Atlas, ClinVar, OMIM, GeneCards and PubMed
 
 ## Search by disease
-Type a disease (e.g. colorectal cancer) to see the 15 genes most strongly linked to it, ranked by the Open Targets association score, with links to Open Targets, ClinVar, OMIM, GWAS Catalog, ClinicalTrials.gov and PubMed. Tap any gene to open its full profile.
+Type a disease (e.g. Alzheimer's disease) to see the 15 genes most strongly linked to it, ranked by the Open Targets association score, with links to Open Targets, ClinVar, OMIM, GWAS Catalog, ClinicalTrials.gov and PubMed. Tap any gene to open its full profile.
 
 ## How to use
 Visit https://dhruvasharma2004.github.io/genedesk/ or open `index.html` in any modern browser. No install, no login, no server. Every lookup goes directly from your browser to the public APIs.
