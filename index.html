@@ -71,6 +71,18 @@ footer{font-size:13px;color:var(--mute)}
 .meter{height:8px;border-radius:4px;background:light-dark(#e6eaf4,#1a2650);margin-top:6px;overflow:hidden}
 .meter i{display:block;height:100%;background:var(--acc);border-radius:4px}
 .glist .sc{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.term{all:unset;cursor:help;border-bottom:1.5px dotted var(--acc);font:inherit;color:inherit}
+.term:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:2px}
+.pop{position:absolute;z-index:20;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.pop b{font-family:"Red Hat Display",sans-serif;text-transform:capitalize}
+.hint{font-size:14px;color:var(--mute);margin:0 0 16px}
+.hint span{border-bottom:1.5px dotted var(--acc)}
+.fb{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.fb p{margin:0;max-width:60ch}
+.fb .btns{display:flex;flex-wrap:wrap;gap:10px}
+.fb a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;text-decoration:none;font-weight:600}
+.fb a.pri{background:var(--acc);color:#fff}
+.fb a.sec{border:1px solid var(--line);background:var(--panel)}
 @media(max-width:600px){.idcard{grid-template-columns:1fr}.glist li{grid-template-columns:6em minmax(0,1fr) 2.8em;gap:8px}}
 </style>
 </head>
@@ -88,6 +100,7 @@ footer{font-size:13px;color:var(--mute)}
 <main class="band"><div class="wrap">
   <p id="status" class="status">Search for a gene to get started. Nothing is stored; every lookup goes straight to the public databases.</p>
   <div id="out" class="hidden">
+    <p class="hint">Words with a <span>dotted underline</span> have a plain-language explanation. Tap one to read it.</p>
     <div class="card idcard">
       <div><div class="sym" id="sym"></div><div class="fullname" id="name"></div><div class="tags" id="tags"></div></div>
       <div><div class="chr" id="chrlabel"></div><div class="chrbar" id="chrbar"><div class="mark" id="mark"></div></div><div class="chr" id="chrnote"></div></div>
@@ -105,6 +118,7 @@ footer{font-size:13px;color:var(--mute)}
       <div class="links" id="links"></div></section>
   </div>
   <div id="dout" class="hidden">
+    <p class="hint">Words with a <span>dotted underline</span> have a plain-language explanation. Tap one to read it.</p>
     <div class="card dhead"><h2 id="dname"></h2><p id="ddesc"></p><div class="alts" id="dalts"></div></div>
     <div class="grid" style="grid-template-columns:minmax(0,1fr)">
       <div class="card"><h3>Genes most strongly linked to this disease</h3>
@@ -115,6 +129,10 @@ footer{font-size:13px;color:var(--mute)}
       <div class="links" id="dlinks"></div></section>
   </div>
 </div></main>
+<section class="band" style="padding-top:0"><div class="wrap card fb" id="feedback">
+  <p><b>Help improve GeneDesk.</b> Something missing, wrong or confusing? GeneDesk is an early prototype, and every suggestion is read.</p>
+  <div class="btns"><a class="pri" href="https://github.com/DhruvASharma2004/genedesk/issues/new?title=Feedback%3A%20&amp;body=What%20were%20you%20looking%20up%3F%0A%0AWhat%20was%20missing%20or%20confusing%3F%0A" target="_blank" rel="noopener">Send feedback</a><a class="sec" href="https://www.linkedin.com/in/dhruvakhileshsharma/" target="_blank" rel="noopener">Message on LinkedIn</a></div>
+</div></section>
 <footer class="band"><div class="wrap">GeneDesk prototype. Data from MyGene.info (aggregating NCBI Gene, Ensembl, GO), the UniProt REST API and the Open Targets Platform, fetched live. Human genes only, GRCh38 coordinates. Not medical advice.</div></footer>
 
 <script>
@@ -127,12 +145,124 @@ const TYPE={'protein-coding':'Protein-coding: makes a protein','ncRNA':'Non-codi
 
 function status(msg,err){const s=$('status');s.textContent=msg;s.className='status'+(err?' err':'');s.classList.remove('hidden')}
 // Show the first couple of sentences, with a "Show more" toggle for the rest
+// ---------- Plain-language glossary: jargon becomes tap-to-explain ----------
+const GLOSS={
+ 'gene':'A stretch of DNA with instructions for making one product, usually a protein.',
+ 'protein':'A molecule built from a gene\'s instructions that does a job in the body, such as speeding up a reaction or carrying signals.',
+ 'DNA':'The molecule that stores the body\'s genetic instructions, inherited from both parents.',
+ 'RNA':'A working copy of part of the DNA. Cells use it to make proteins, and some RNA does jobs of its own.',
+ 'mRNA':'Messenger RNA: the copy of a gene that the cell reads to build a protein.',
+ 'transcription factor':'A protein that switches other genes on or off by attaching to DNA.',
+ 'transcription':'The step where a cell copies a gene from DNA into RNA.',
+ 'translation':'The step where a cell reads RNA and builds the matching protein.',
+ 'tumor suppressor':'A gene that normally stops cells from growing out of control. If it breaks, cancer becomes more likely.',
+ 'oncogene':'A gene that can push cells to grow uncontrollably when it is mutated or overactive.',
+ 'apoptosis':'Programmed cell death: a cell\'s built-in way of safely destroying itself when it is damaged or no longer needed.',
+ 'cell cycle arrest':'When a cell pauses its division, often to repair damage first.',
+ 'cell cycle':'The series of steps a cell goes through to grow and divide into two cells.',
+ 'senescence':'A state where a cell permanently stops dividing but stays alive.',
+ 'mutation':'A change in the DNA sequence. Some are harmless; others change how a gene works.',
+ 'variant':'A difference in DNA between people. It may be harmless or may affect health.',
+ 'isoform':'One of several slightly different versions of a protein made from the same gene.',
+ 'transcript':'An RNA copy made from a gene. One gene can produce several different transcripts.',
+ 'alternative splicing':'Cutting and joining a gene\'s RNA in different ways so one gene can make several proteins.',
+ 'splicing':'Cutting out unneeded pieces of a gene\'s RNA copy and joining the useful pieces together.',
+ 'exon':'A part of a gene that is kept in the final RNA and usually codes for protein.',
+ 'intron':'A part of a gene that is cut out of the RNA before a protein is made.',
+ 'promoter':'The DNA region just before a gene that controls when the gene is switched on.',
+ 'enzyme':'A protein that speeds up a specific chemical reaction in the body.',
+ 'kinase':'An enzyme that adds a phosphate tag to other molecules, often to switch them on or off.',
+ 'phosphorylation':'Adding a small phosphate tag to a protein, which often switches its activity on or off.',
+ 'receptor':'A protein that receives a signal, such as a hormone, and passes the message into the cell.',
+ 'ligand':'A molecule that attaches to a receptor or other protein to trigger an effect.',
+ 'cytoplasm':'The fluid inside a cell, outside the nucleus, where many cell processes happen.',
+ 'nucleus':'The cell\'s control center, where the DNA is kept.',
+ 'mitochondrion':'The cell\'s power plant, which turns food into usable energy.',
+ 'mitochondria':'The cell\'s power plants, which turn food into usable energy.',
+ 'endoplasmic reticulum':'A network of membranes inside the cell where many proteins and fats are made.',
+ 'Golgi apparatus':'The cell\'s packaging and shipping center for proteins.',
+ 'lysosome':'A compartment that breaks down waste and worn-out parts of the cell.',
+ 'centrosome':'A structure that organizes the cell\'s internal scaffolding and helps it divide.',
+ 'cytoskeleton':'The network of protein fibers that gives a cell its shape and moves things around inside it.',
+ 'microtubule':'A hollow protein tube that forms part of the cell\'s scaffolding and helps chromosomes separate.',
+ 'membrane':'A thin layer of fat and protein that surrounds a cell or a compartment inside it.',
+ 'heterodimer':'A pair of two different proteins working together as one unit.',
+ 'homodimer':'A pair of two identical proteins working together as one unit.',
+ 'oligomerization':'When several protein copies join together to work as a group.',
+ 'domain':'A section of a protein with its own shape and job.',
+ 'DNA repair':'The cell\'s systems for finding and fixing damage in its DNA.',
+ 'mismatch repair':'A repair system that fixes copying mistakes made when DNA is duplicated.',
+ 'homologous recombination':'A way cells repair broken DNA by copying the matching intact sequence.',
+ 'ubiquitin':'A small protein tag that often marks other proteins for destruction.',
+ 'proteasome':'The cell\'s recycling machine that breaks down unwanted proteins.',
+ 'signaling pathway':'A chain of molecules that passes a message from the outside of a cell to the inside.',
+ 'metabolism':'All the chemical reactions that turn food into energy and building blocks.',
+ 'autosomal dominant':'An inheritance pattern where one changed copy of a gene, from either parent, is enough to cause the condition.',
+ 'autosomal recessive':'An inheritance pattern where both copies of a gene must be changed to cause the condition.',
+ 'X-linked':'Caused by a gene on the X chromosome. It often affects males more because they have one X.',
+ 'germline':'Inherited changes, present in every cell of the body and passable to children.',
+ 'somatic':'Changes that happen during life in some cells only, and are not passed to children.',
+ 'hereditary':'Passed down from parents to children through genes.',
+ 'carcinoma':'A cancer that starts in the cells lining organs or skin.',
+ 'neoplasm':'An abnormal growth of tissue. It can be harmless (benign) or cancerous (malignant).',
+ 'malignant':'Cancerous: able to invade nearby tissue and spread.',
+ 'benign':'Not cancerous: it does not invade or spread.',
+ 'neurodegenerative':'Causing nerve cells to gradually lose function and die.',
+ 'amyloid':'Misfolded protein that clumps into sticky deposits in tissue.',
+ 'chromosome':'A long, tightly packed strand of DNA. Humans have 23 pairs.',
+ 'genome':'The complete set of DNA in an organism.',
+ 'locus':'A specific location on a chromosome.',
+ 'homolog':'A related gene in another species or the same species, descended from a common ancestor.',
+ 'pseudogene':'A broken copy of a gene that no longer makes a working protein.',
+ 'non-coding RNA':'RNA that does a job itself instead of being used to build a protein.',
+ 'chaperone':'A protein that helps other proteins fold into the right shape.',
+ 'extracellular':'Outside the cell.',
+ 'susceptibility':'An increased chance of developing a condition.',
+ 'inflammation':'The body\'s response to injury or infection, with swelling, heat and immune activity.',
+ 'antibody':'A protein made by the immune system that recognizes and binds to a specific target.',
+ 'hormone':'A chemical messenger released into the blood that affects distant parts of the body.',
+ 'cardiomyopathy':'A disease of the heart muscle that makes it harder for the heart to pump blood.',
+ 'polyp':'A small growth on the lining of an organ, such as the colon.',
+};
+const GKEYS=Object.keys(GLOSS).sort((a,b)=>b.length-a.length);
+const GRE=new RegExp('\\b('+GKEYS.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(s|es)?\\b','gi');
+const gLookup=w=>{const l=w.toLowerCase();return GKEYS.find(k=>k.toLowerCase()===l)};
+// Append text to el, turning the first use of each glossary term into a tappable term
+function addTerms(el,text,used=new Set()){
+  let last=0; text=String(text);
+  for(const m of text.matchAll(GRE)){
+    const key=gLookup(m[1]); if(!key||used.has(key)) continue;
+    used.add(key);
+    if(m.index>last) el.appendChild(document.createTextNode(text.slice(last,m.index)));
+    const t=document.createElement('button'); t.type='button'; t.className='term'; t.textContent=m[0]; t.dataset.def=GLOSS[key]; t.dataset.key=key;
+    el.appendChild(t); last=m.index+m[0].length;
+  }
+  if(last<text.length) el.appendChild(document.createTextNode(text.slice(last)));
+}
+const pop=document.createElement('div'); pop.className='pop'; pop.setAttribute('role','tooltip'); pop.hidden=true; document.body.appendChild(pop);
+let popFor=null;
+function hidePop(){pop.hidden=true; if(popFor) popFor.setAttribute('aria-expanded','false'); popFor=null}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('.term');
+  if(!t){ if(!e.target.closest('.pop')) hidePop(); return }
+  if(popFor===t){hidePop();return}
+  hidePop(); popFor=t; t.setAttribute('aria-expanded','true');
+  pop.textContent=''; const b=document.createElement('b'); b.textContent=t.dataset.key; pop.append(b,document.createElement('br'),t.dataset.def);
+  pop.hidden=false;
+  const r=t.getBoundingClientRect(), w=Math.min(320,innerWidth-24);
+  pop.style.width=w+'px';
+  pop.style.left=Math.max(12,Math.min(innerWidth-w-12,r.left+scrollX))+'px';
+  pop.style.top=(r.bottom+scrollY+8)+'px';
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hidePop()});
+addEventListener('resize',hidePop);
+
 function shortText(el,text,n=2){
   const parts=String(text).split(/(?<=[.!?])\s+(?=[A-Z(])/);
-  el.textContent='';
-  const p=document.createElement('span'); p.textContent=parts.slice(0,n).join(' '); el.appendChild(p);
+  el.textContent=''; const used=new Set();
+  const p=document.createElement('span'); addTerms(p,parts.slice(0,n).join(' '),used); el.appendChild(p);
   if(parts.length<=n) return;
-  const rest=document.createElement('span'); rest.textContent=' '+parts.slice(n).join(' '); rest.hidden=true; el.appendChild(rest);
+  const rest=document.createElement('span'); addTerms(rest,' '+parts.slice(n).join(' '),used); rest.hidden=true; el.appendChild(rest);
   const b=document.createElement('button'); b.type='button'; b.className='more'; b.textContent='Show more';
   b.addEventListener('click',()=>{rest.hidden=!rest.hidden;b.textContent=rest.hidden?'Show more':'Show less'});
   el.appendChild(document.createElement('br')); el.appendChild(b);
