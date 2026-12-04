@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "GeneDesk: plain-language gene and disease lookup"
+abstract: "Look up any human gene or disease and get a plain-language summary pulled live from public databases."
+authors:
+  - family-names: Sharma
+    given-names: Dhruv Akhilesh
+    orcid: "https://orcid.org/0009-0008-2445-7976"
+    email: dhruva.bioin@gmail.com
+    affiliation: Dhruva
+repository-code: "https://github.com/DhruvASharma2004/genedesk"
+url: "https://dhruvasharma2004.github.io/dhruva/"
+license: MIT
+date-released: "2026-12-04"
+keywords:
+  - bioinformatics
+  - gene annotation
+  - databases
