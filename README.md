@@ -17,6 +17,7 @@ Look up any human gene or disease and get a plain-language summary, pulled live 
 - Where in the body the gene is switched on: whether it is made everywhere or mainly in one tissue, cell type or blood cell, with values where it favours particular ones (Human Protein Atlas)
 - Biological processes (Gene Ontology)
 - Plain-language explanations: jargon such as "apoptosis" or "tumor suppressor" is underlined, and tapping it shows a short definition
+- Forgiving search: the official symbol, an older alias, the plain name ("insulin"), British spelling ("haemoglobin") or a stray space ("BRCA 1") all work, and a disease typed into the gene box opens the disease page instead of failing
 - One-click links to NCBI Gene, GenBank/RefSeq, UCSC Genome Browser, Ensembl, UniProt, AlphaFold, GTEx, Human Protein Atlas, ClinVar, OMIM, GeneCards and PubMed
 
 ## Search by disease

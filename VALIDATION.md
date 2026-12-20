@@ -103,3 +103,35 @@ It is now the `h2` of that view, which is also what it is.
 
 An automated audit catches roughly half of what matters. It does not replace trying the
 site with a keyboard and a screen reader.
+
+## 7. Search terms a non-scientist would actually type
+
+Before this round, the gene search queried only `symbol:` and `alias:`, so every
+one of these returned "no human gene found":
+
+| Typed | Before | Now |
+|---|---|---|
+| `insulin` (gene name, not symbol) | nothing | INS |
+| `haemoglobin` (British spelling) | nothing | HBZ, with HBB/HBD/HBM offered |
+| `BRCA 1` (stray space) | nothing | BRCA1 |
+| `p53` (alias) | TP53 | TP53 |
+| `breast cancer` (a disease, typed in gene mode) | "switch to disease search" | the disease page itself |
+| `xyzgene123` | error message | error message |
+
+Three changes did it: a `name:"…"` query after the symbol/alias one, a
+British→American spelling map (haemoglobin, tumour, oestrogen, anaemia,
+leukaemia, …), and collapsing internal whitespace before the symbol attempt.
+
+A plain `name:` fallback is not safe on its own: `name:"breast cancer"` matches
+*prostate and breast cancer overexpressed 1* (PBOV1) and *breast cancer
+anti-estrogen resistance 4* (BCAR4). Two guards were added. A name hit is kept
+only when the gene's name begins with what was typed, and a multi-word term
+that matches no gene symbol is checked against Open Targets' disease list
+first, so `breast cancer` lands on the disease page rather than on a gene named
+after it. Verified in Chromium against the live APIs, and the disease path
+against a stubbed Open Targets response (the sandbox cannot reach that host).
+
+Where more than one gene matches a name, the others appear as "Did you mean"
+buttons in the identity card (`insulin` → INS, with INSR, INSL4, INSL6, IDE).
+
+Re-checked at 390 px: no horizontal overflow, nothing clipped.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NUzHsmjJ/5Hd3B2oZdH6tfpg3az6e+BNBebEP0D5nio=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SV1Z1ZfIG58OkVVDW6DAfKQiwfR7FMmv4B6QSAkh7OA=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -170,7 +170,7 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
   <div id="out" class="hidden">
     <p class="hint">Words with a <span>dotted underline</span> have a plain-language explanation. Tap one to read it.</p>
     <div class="card idcard">
-      <div><h2 class="sym" id="sym"></h2><div class="fullname" id="name"></div><div class="tags" id="tags"></div></div>
+      <div><h2 class="sym" id="sym"></h2><div class="fullname" id="name"></div><div class="tags" id="tags"></div><div class="alts" id="galts"></div></div>
       <div><div class="chr" id="chrlabel"></div><div class="chrbar" id="chrbar"><div class="mark" id="mark"></div></div><div class="chr" id="chrnote"></div></div>
     </div>
     <div class="grid">
@@ -362,24 +362,112 @@ function links(g,u){
 
 function pickPos(g){const p=arr(g.genomic_pos).find(x=>CHR[x.chr])||arr(g.genomic_pos)[0];return p||null}
 
+// People do not type gene symbols. They type "insulin", "haemoglobin",
+// "BRCA 1" and sometimes a disease. Each of those should land somewhere
+// useful, because the whole point of this site is that you do not have to
+// know the official name already.
+const BRITISH={haemoglobin:'hemoglobin',haemo:'hemo',oestrogen:'estrogen',oestradiol:'estradiol',
+ tumour:'tumor',anaemia:'anemia',leukaemia:'leukemia',ischaemia:'ischemia',oesophag:'esophag',
+ paediatric:'pediatric',coeliac:'celiac',caesium:'cesium',sulphur:'sulfur',fibre:'fiber'};
+function americanise(t){
+  let out=t;
+  for(const [uk,us] of Object.entries(BRITISH)) out=out.replace(new RegExp(uk,'gi'),us);
+  return out;
+}
+function geneQueries(term){
+  const t=term.replace(/["\\]/g,' ').trim();
+  const tight=t.replace(/\s+/g,'');            // "BRCA 1" -> "BRCA1"
+  const us=americanise(t);
+  const qs=[{q:'symbol:'+tight+' OR alias:'+tight}];
+  qs.push({q:'name:"'+t+'"',named:t});
+  if(us.toLowerCase()!==t.toLowerCase()) qs.push({q:'symbol:'+americanise(tight)+' OR alias:'+americanise(tight)+' OR name:"'+us+'"',named:us});
+  return qs;
+}
+// A name search for "breast cancer" matches "prostate and breast cancer
+// overexpressed 1", which is not what anyone meant. Only accept a name hit
+// when the gene's name begins with what was typed, so a disease name falls
+// through to the disease lookup instead of landing on a stray gene.
+function namedLike(hits,typed){
+  const t=typed.toLowerCase().replace(/\s+/g,' ').trim();
+  return hits.filter(h=>{
+    const n=(h.name||'').toLowerCase();
+    return n===t || n.startsWith(t+' ') || n.startsWith(t+',') || arr(h.alias).some(a=>(a||'').toLowerCase()===t);
+  });
+}
+// Prefer an exact symbol, then an exact alias, then anything that makes a
+// protein and has a written summary: an obscure read-through transcript is
+// almost never what someone meant.
+function bestHit(hits,term){
+  const T=term.replace(/\s+/g,'').toUpperCase();
+  const score=h=>((h.symbol||'').toUpperCase()===T?0:
+    arr(h.alias).some(a=>(a||'').toUpperCase()===T)?1:
+    (h.summary?2:3)+(h.type_of_gene==='protein-coding'?0:0.5));
+  return hits.slice().sort((a,b)=>score(a)-score(b))[0];
+}
+
 async function lookup(term){
   term=term.trim(); if(!term) return;
   setMode('gene'); $('q').value=term; $('out').classList.add('hidden'); $('dout').classList.add('hidden'); status('Looking up '+term+'…');
   setHash(term);
+  const fields='symbol,name,summary,type_of_gene,alias,genomic_pos,ensembl.gene,uniprot,go.BP,MIM,entrezgene';
   try{
-    const fields='symbol,name,summary,type_of_gene,alias,genomic_pos,ensembl.gene,uniprot,go.BP,MIM,entrezgene';
-    const r=await fetch(`https://mygene.info/v3/query?q=${encodeURIComponent('symbol:'+term+' OR alias:'+term)}&species=human&fields=${fields}&size=5`);
-    if(!r.ok) throw new Error('MyGene.info returned '+r.status);
-    const hits=(await r.json()).hits||[];
-    if(!hits.length){status('No human gene found for "'+term+'". Check the spelling, or try the official symbol (e.g. TP53). Looking for a disease? Switch to "Search a disease".',true);return}
-    const g=hits.find(h=>(h.symbol||'').toUpperCase()===term.toUpperCase())||hits[0];
+    let hits=[];
+    for(const {q,named} of geneQueries(term)){
+      // Several genes are named after a disease ("breast cancer anti-estrogen
+      // resistance 4"), so someone typing a disease would otherwise land on a
+      // gene they have never heard of. A multi-word term that matches no gene
+      // symbol is checked against the disease list before the gene names.
+      if(named && /\s/.test(term)){
+        const d=await diseaseLookup(term).catch(()=>[]);
+        if(d.length){
+          status('"'+term+'" is a disease, not a gene. Showing the genes linked to it.');
+          return diseaseShow(d[0].id,d.slice(1,4));
+        }
+      }
+      const r=await fetch(`https://mygene.info/v3/query?q=${encodeURIComponent(q)}&species=human&fields=${fields}&size=8`);
+      if(!r.ok) throw new Error('MyGene.info returned '+r.status);
+      hits=(await r.json()).hits||[];
+      if(named) hits=namedLike(hits,named);
+      if(hits.length) break;
+    }
+    if(!hits.length) return noGene(term);
+    const g=bestHit(hits,term);
     render(g);
+    otherMatches(hits.filter(h=>h!==g&&h.symbol),term);
     const sp=g.uniprot?.['Swiss-Prot']; const u=arr(sp)[0]; links(g,u);
     if(u) loadProtein(u); else {$('func').textContent='No reviewed protein entry. This gene may not make a protein.';list($('loc'),[],'Not applicable');list($('dis'),[],'None listed in UniProt')}
-    status(g.symbol!==term.toUpperCase()?`Showing ${g.symbol} (matched "${term}").`:'');
+    status(g.symbol.toUpperCase()!==term.replace(/\s+/g,'').toUpperCase()?`Showing ${g.symbol} (matched "${term}").`:'');
     if(!$('status').textContent) $('status').classList.add('hidden');
     $('out').classList.remove('hidden');
   }catch(e){status('Could not reach the databases ('+e.message+'). Check your internet connection and try again.',true)}
+}
+
+function otherMatches(rest,term){
+  const box=$('galts'); box.innerHTML='';
+  if(!rest.length || (rest[0].symbol||'').toUpperCase()===term.replace(/\s+/g,'').toUpperCase()) return;
+  box.appendChild(document.createTextNode('Did you mean:'));
+  const seen=new Set([]);
+  rest.filter(h=>!seen.has(h.symbol)&&seen.add(h.symbol)).slice(0,4).forEach(h=>{
+    const b=document.createElement('button'); b.type='button';
+    b.textContent=h.symbol; b.title=h.name||'';
+    b.addEventListener('click',()=>{lookup(h.symbol);scrollTo(0,0)});
+    box.appendChild(b);
+  });
+}
+
+// No gene by that name: before giving up, see whether they typed a disease.
+// Telling someone to go and find a toggle is a worse answer than showing them
+// what they were looking for.
+async function noGene(term){
+  status('No human gene called "'+term+'". Checking whether it is a disease…');
+  try{
+    const hits=await diseaseLookup(term);
+    if(hits.length){
+      status('No gene called "'+term+'", but it is a disease. Showing the genes linked to it.');
+      return diseaseShow(hits[0].id,hits.slice(1,4));
+    }
+  }catch(e){}
+  status('Nothing found for "'+term+'". Check the spelling, or try the official gene symbol (e.g. TP53) or a disease name (e.g. cystic fibrosis).',true);
 }
 
 function render(g){
@@ -488,12 +576,15 @@ async function ot(query,variables){
   if(!r.ok) throw new Error('Open Targets returned '+r.status);
   const j=await r.json(); if(j.errors) throw new Error(j.errors[0].message); return j.data;
 }
+async function diseaseLookup(term){
+  const d=await ot(`query($q:String!){search(queryString:$q,entityNames:["disease"],page:{index:0,size:6}){hits{id name}}}`,{q:term});
+  return d.search?.hits||[];
+}
 async function diseaseSearch(term){
   term=term.trim(); if(!term) return;
   setMode('disease'); $('q').value=term; $('out').classList.add('hidden'); $('dout').classList.add('hidden'); status('Searching for '+term+'…');
   try{
-    const d=await ot(`query($q:String!){search(queryString:$q,entityNames:["disease"],page:{index:0,size:6}){hits{id name}}}`,{q:term});
-    const hits=d.search?.hits||[];
+    const hits=await diseaseLookup(term);
     if(!hits.length){status('No disease found for "'+term+'". Try a broader or more common name, e.g. "breast cancer" or "epilepsy".',true);return}
     await diseaseShow(hits[0].id,hits.slice(1,4));
   }catch(e){status('Could not reach Open Targets ('+e.message+'). Check your internet connection and try again.',true)}
