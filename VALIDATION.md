@@ -85,3 +85,21 @@ rather than a flat chart.
 GTEx was tried first and rejected: its API sends no CORS header, so a browser cannot call
 it from a static site. Routing through a proxy would have meant running a server, which
 GeneDesk does not do.
+
+## 6. Accessibility audit (20 Dec 2026)
+
+axe-core 4.x run against the home screen, a gene result (TP53) and a disease result
+(Alzheimer's disease), in Chromium at 1250x1100.
+
+| Page | Violations |
+|---|---|
+| Home | 0 |
+| Gene result | 0 |
+| Disease result | 0 |
+
+One violation was found and fixed in this run: the gene page went from the `h1` hero
+straight to the `h3` card titles, skipping a level, because the gene symbol was a `div`.
+It is now the `h2` of that view, which is also what it is.
+
+An automated audit catches roughly half of what matters. It does not replace trying the
+site with a keyboard and a screen reader.

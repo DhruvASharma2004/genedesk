@@ -87,7 +87,7 @@ button:hover{background:var(--acc)}
 .status{color:var(--mute);margin:0}.status.err{color:#FF9C8F}
 .card{background:var(--panel);border:1px solid var(--line);padding:clamp(18px,3vw,28px);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .idcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:center}
-.sym{font:400 clamp(52px,8vw,84px)/1 'Instrument Serif',serif;color:var(--acc)}
+.sym{font:400 clamp(52px,8vw,84px)/1 'Instrument Serif',serif;color:var(--acc);margin:0}
 .fullname{font-size:19px;margin-top:6px;color:#fff}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .tag{font:500 10.5px Geist,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:5px 10px;border:1px solid var(--line);color:var(--mute)}
@@ -170,7 +170,7 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
   <div id="out" class="hidden">
     <p class="hint">Words with a <span>dotted underline</span> have a plain-language explanation. Tap one to read it.</p>
     <div class="card idcard">
-      <div><div class="sym" id="sym"></div><div class="fullname" id="name"></div><div class="tags" id="tags"></div></div>
+      <div><h2 class="sym" id="sym"></h2><div class="fullname" id="name"></div><div class="tags" id="tags"></div></div>
       <div><div class="chr" id="chrlabel"></div><div class="chrbar" id="chrbar"><div class="mark" id="mark"></div></div><div class="chr" id="chrnote"></div></div>
     </div>
     <div class="grid">
