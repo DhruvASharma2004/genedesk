@@ -14,6 +14,7 @@ Look up any human gene or disease and get a plain-language summary, pulled live 
 - Gene identity: symbol, full name, gene type, chromosome position (GRCh38)
 - What the gene does (NCBI RefSeq summary)
 - What its protein does, where it works in the cell, and linked diseases (UniProt)
+- Where in the body the gene is switched on: whether it is made everywhere or mainly in one tissue, cell type or blood cell, with values where it favours particular ones (Human Protein Atlas)
 - Biological processes (Gene Ontology)
 - Plain-language explanations: jargon such as "apoptosis" or "tumor suppressor" is underlined, and tapping it shows a short definition
 - One-click links to NCBI Gene, GenBank/RefSeq, UCSC Genome Browser, Ensembl, UniProt, AlphaFold, GTEx, Human Protein Atlas, ClinVar, OMIM, GeneCards and PubMed
@@ -31,6 +32,7 @@ Found something missing, wrong or confusing? [Open an issue](https://github.com/
 - [MyGene.info](https://mygene.info) (aggregates NCBI Gene, Ensembl, Gene Ontology)
 - [UniProt REST API](https://rest.uniprot.org)
 - [Open Targets Platform](https://platform.opentargets.org) (disease–gene associations)
+- [Human Protein Atlas](https://www.proteinatlas.org) (tissue, cell type and blood expression)
 
 GeneDesk stores no data and uses only public databases. It is not medical advice.
 

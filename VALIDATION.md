@@ -66,3 +66,22 @@ Phone width (375 px): no horizontal scrolling; gene list and disease cards reada
 
 ## Fixed during validation
 - Mitochondrial genes showed "position 0.01 million"; now shown in exact letters.
+
+## 5. Where-in-the-body card (20 Dec 2026)
+
+Checked against what the Human Protein Atlas page shows for the same gene.
+
+| Gene | GeneDesk says | Expected |
+|---|---|---|
+| INS | tissues: made mainly in one tissue — pancreas 12,197 nTPM; cells: pancreatic islet cells 85,601; blood: not detected | ✓ matches HPA |
+| ALB | tissues: made mainly in one tissue — liver 198,524 nTPM; cells: hepatocytes 83,726 | ✓ matches HPA |
+| TP53 | made at similar levels across tissues, found in every one measured; no numbers shown | ✓ HPA reports low tissue specificity, so no tissue-specific value exists |
+| MALAT1 (non-coding) | "The Human Protein Atlas has no page for this gene. It covers protein-coding genes, so many non-coding genes are missing." | ✓ HPA returns 404 for this gene |
+
+Known limitation: HPA reports a number only where a gene favours particular tissues. For
+a gene expressed evenly the card gives the words and no bars, which is the honest answer
+rather than a flat chart.
+
+GTEx was tried first and rejected: its API sends no CORS header, so a browser cannot call
+it from a static site. Routing through a proxy would have meant running a server, which
+GeneDesk does not do.

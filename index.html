@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dhuhFeqT9nMASdjtD+JAeF9fkIywYDJWpyQueicEC5A=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NUzHsmjJ/5Hd3B2oZdH6tfpg3az6e+BNBebEP0D5nio=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -101,6 +101,14 @@ button:hover{background:var(--acc)}
 .why{font-size:14px;color:var(--mute);margin:0 0 10px}
 .card ul{margin:0;padding-left:20px}
 .src{font:500 10px Geist,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7F8A84;margin-top:14px}
+.exph{margin:0 0 7px;font-size:14px;color:var(--ink)}
+.exph+.tis{margin-top:4px}
+.tis+.exph{margin-top:14px}
+.tis{display:flex;align-items:center;gap:10px;margin:0 0 7px;font-size:13px}
+.tis b{flex:0 0 44%;font-weight:400;color:var(--ink);overflow-wrap:anywhere}
+.tis i{flex:1;height:9px;border-radius:5px;background:rgba(255,255,255,.07);overflow:hidden}
+.tis i span{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#4b8f67,var(--acc))}
+.tis u{flex:0 0 56px;text-align:right;text-decoration:none;color:var(--mute);font-variant-numeric:tabular-nums}
 .deep{margin-top:48px}
 section h2,.deep h2{font-size:clamp(30px,3.4vw,44px);margin-bottom:6px;max-width:none}
 .links{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:1px;margin-top:18px;background:var(--line);border:1px solid var(--line)}
@@ -169,6 +177,7 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
       <div class="card"><h3>What this gene does</h3><p class="why">The official summary curated by NCBI's RefSeq team.</p><p id="summary"></p><div class="src">Source: NCBI Gene</div></div>
       <div class="card"><h3>What its protein does</h3><p class="why">Most genes are instructions for building a protein. This is what that protein does in the cell.</p><p id="func"></p><div class="src">Source: UniProt</div></div>
       <div class="card"><h3>Where in the cell</h3><p class="why">Which part of the cell the protein works in.</p><ul id="loc"></ul><div class="src">Source: UniProt</div></div>
+      <div class="card"><h3>Where in the body</h3><p class="why">Whether this gene is switched on everywhere or mainly in one place, measured across human tissues, single cells and blood cells.</p><div id="gtex"></div><div class="src">Source: Human Protein Atlas</div></div>
       <div class="card"><h3>Linked diseases</h3><p class="why">Conditions where changes (mutations) in this gene are known to play a role.</p><ul id="dis"></ul><div class="src">Source: UniProt</div></div>
       <div class="card"><h3>Biological processes</h3><p class="why">Gene Ontology (GO) terms: a standard vocabulary for the jobs genes take part in.</p><ul id="go"></ul><div class="src">Source: Gene Ontology via MyGene.info</div></div>
       <div class="card"><h3>Also known as</h3><p class="why">Older or alternative names. Useful when searching papers.</p><p id="alias"></p></div>
@@ -396,6 +405,8 @@ function render(g){
   list($('go'),bp,'No processes recorded');
   $('alias').textContent=arr(g.alias).join(', ')||'No other names recorded.';
   $('func').textContent='Loading protein details…'; list($('loc'),[],'Loading…'); list($('dis'),[],'Loading…');
+  $('gtex').innerHTML='<p class="why">Loading tissue activity…</p>';
+  loadExpression(arr(g.ensembl)[0]?.gene);
 }
 
 async function loadProtein(acc){
@@ -415,6 +426,63 @@ async function loadProtein(acc){
 
 // ---------- Disease search (Open Targets Platform) ----------
 const OT='https://api.platform.opentargets.org/api/v4/graphql';
+// The Human Protein Atlas answers "where in the body" in two words that mean
+// nothing to a newcomer ("Tissue enriched", "Detected in all"). Translating them
+// is the whole point of this site, so they are translated here rather than shown raw.
+const SPEC={'Not detected in tissue':'not detected','Not detected in immune cells':'not detected',
+ 'Tissue enriched':'made mainly in one tissue','Group enriched':'made mainly in a few related tissues',
+ 'Tissue enhanced':'made more in some tissues than others','Low tissue specificity':'made at similar levels across tissues',
+ 'Cell type enriched':'made mainly in one cell type','Cell type enhanced':'made more in some cell types than others',
+ 'Low cell type specificity':'made at similar levels across cell types',
+ 'Immune cell enriched':'made mainly in one kind of immune cell','Immune cell enhanced':'made more in some immune cells than others',
+ 'Low immune cell specificity':'made at similar levels across immune cells',
+ 'Lineage enriched':'made mainly in one blood lineage','Low lineage specificity':'made at similar levels across blood lineages',
+ 'Not detected':'not detected'};
+const DIST={'Detected in all':'found in every one measured','Detected in many':'found in many',
+ 'Detected in some':'found in only some','Detected in single':'found in just one','Not detected':'not found anywhere measured'};
+
+function expRow(label,spec,dist,values){
+  if(!spec&&!dist) return '';
+  const sw=SPEC[spec]||(spec||'').toLowerCase();
+  // "not detected, not found anywhere measured" says the same thing twice.
+  const words=sw==='not detected'?'not detected'
+    :[sw,DIST[dist]||(dist||'').toLowerCase()].filter(Boolean).join(', ');
+  let detail='';
+  const pairs=Object.entries(values||{});
+  if(pairs.length){
+    const nums=pairs.map(([k,v])=>[k,parseFloat(v)]).filter(x=>!isNaN(x[1])).sort((a,b)=>b[1]-a[1]).slice(0,4);
+    const max=nums.length?nums[0][1]:0;
+    detail=nums.map(([k,v])=>'<div class="tis"><b>'+esc(k)+'</b><i><span style="width:'
+      +(max?Math.max(4,v/max*100).toFixed(0):100)+'%"></span></i><u>'
+      +(v>=100?Math.round(v).toLocaleString():v.toFixed(1))+'</u></div>').join('');
+  }
+  return '<p class="exph">'+esc(label)+': '+esc(words)+'</p>'+detail;
+}
+
+async function loadExpression(ensg){
+  const box=$('gtex');
+  const note=t=>{box.innerHTML='<p class="why" style="margin:0">'+esc(t)+'</p>'};
+  if(!ensg) return note('No Ensembl ID for this gene, so tissue activity cannot be looked up.');
+  try{
+    const r=await fetch('https://www.proteinatlas.org/'+encodeURIComponent(ensg)+'.json');
+    if(r.status===404) throw 404;
+    if(!r.ok) throw 0;
+    const d=await r.json();
+    const parts=[
+      expRow('Across tissues',d['RNA tissue specificity'],d['RNA tissue distribution'],d['RNA tissue specific nTPM']),
+      expRow('Across cell types',d['RNA single cell type specificity'],d['RNA single cell type distribution'],d['RNA single cell type specific nCPM']),
+      expRow('In blood cells',d['RNA blood cell specificity'],d['RNA blood cell distribution'],d['RNA blood cell specific nTPM'])
+    ].filter(Boolean);
+    if(!parts.length) return note('The Human Protein Atlas has no expression measurement for this gene.');
+    const html=parts.join('');
+    // The nTPM footnote only earns its place when a number is actually on screen.
+    box.innerHTML=html+(html.includes('class="tis"')
+      ? '<p class="why" style="margin:10px 0 0">Numbers are nTPM: how much of this gene\'s RNA a tissue makes, scaled so tissues can be compared.</p>' : '');
+  }catch(e){ note(e===404
+      ? 'The Human Protein Atlas has no page for this gene. It covers protein-coding genes, so many non-coding genes are missing.'
+      : 'Could not load tissue activity from the Human Protein Atlas right now.') }
+}
+
 async function ot(query,variables){
   const r=await fetch(OT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
   if(!r.ok) throw new Error('Open Targets returned '+r.status);
