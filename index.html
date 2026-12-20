@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SV1Z1ZfIG58OkVVDW6DAfKQiwfR7FMmv4B6QSAkh7OA=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-h5ESh4/U5NgFp9JsvpkJpwlRAa7SEIMi0IctUpnoM2k=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -304,19 +304,19 @@ function addTerms(el,text,used=new Set()){
     const key=gLookup(m[1]); if(!key||used.has(key)) continue;
     used.add(key);
     if(m.index>last) el.appendChild(document.createTextNode(text.slice(last,m.index)));
-    const t=document.createElement('button'); t.type='button'; t.className='term'; t.textContent=m[0]; t.dataset.def=GLOSS[key]; t.dataset.key=key;
+    const t=document.createElement('button'); t.type='button'; t.className='term'; t.textContent=m[0]; t.dataset.def=GLOSS[key]; t.dataset.key=key; t.setAttribute('aria-expanded','false');
     el.appendChild(t); last=m.index+m[0].length;
   }
   if(last<text.length) el.appendChild(document.createTextNode(text.slice(last)));
 }
-const pop=document.createElement('div'); pop.className='pop'; pop.setAttribute('role','tooltip'); pop.hidden=true; document.body.appendChild(pop);
+const pop=document.createElement('div'); pop.className='pop'; pop.id='pop'; pop.setAttribute('role','tooltip'); pop.hidden=true; document.body.appendChild(pop);
 let popFor=null;
-function hidePop(){pop.hidden=true; if(popFor) popFor.setAttribute('aria-expanded','false'); popFor=null}
+function hidePop(){pop.hidden=true; if(popFor){popFor.setAttribute('aria-expanded','false');popFor.removeAttribute('aria-describedby')} popFor=null}
 document.addEventListener('click',e=>{
   const t=e.target.closest('.term');
   if(!t){ if(!e.target.closest('.pop')) hidePop(); return }
   if(popFor===t){hidePop();return}
-  hidePop(); popFor=t; t.setAttribute('aria-expanded','true');
+  hidePop(); popFor=t; t.setAttribute('aria-expanded','true'); t.setAttribute('aria-describedby','pop');
   pop.textContent=''; const b=document.createElement('b'); b.textContent=t.dataset.key; pop.append(b,document.createElement('br'),t.dataset.def);
   pop.hidden=false;
   const r=t.getBoundingClientRect(), w=Math.min(320,innerWidth-24);
@@ -324,7 +324,7 @@ document.addEventListener('click',e=>{
   pop.style.left=Math.max(12,Math.min(innerWidth-w-12,r.left+scrollX))+'px';
   pop.style.top=(r.bottom+scrollY+8)+'px';
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape')hidePop()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const t=popFor;hidePop();t&&t.focus()}});
 addEventListener('resize',hidePop);
 
 function shortText(el,text,n=2){

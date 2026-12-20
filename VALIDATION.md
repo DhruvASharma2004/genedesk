@@ -135,3 +135,15 @@ Where more than one gene matches a name, the others appear as "Did you mean"
 buttons in the identity card (`insulin` → INS, with INSR, INSL4, INSL6, IDE).
 
 Re-checked at 390 px: no horizontal overflow, nothing clipped.
+
+## 8. Glossary popovers from the keyboard
+
+Each underlined term is a real `<button>`, so Tab reaches it and Enter or Space
+opens its definition. Three gaps were closed: the popover now carries an id and
+the open term points at it with `aria-describedby`, so a screen reader reads the
+definition instead of announcing a button with no effect; `aria-expanded` starts
+at `false` rather than appearing only once a term has been opened; and Escape
+returns focus to the term it was opened from instead of dropping it to the body.
+
+Checked in Chromium on the TP53 page: Enter opens, the popover is associated and
+`aria-expanded` is true, Escape closes and refocuses the term, Space reopens.
