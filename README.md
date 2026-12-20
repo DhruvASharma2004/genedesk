@@ -23,6 +23,10 @@ Look up any human gene or disease and get a plain-language summary, pulled live 
 ## Search by disease
 Type a disease (e.g. Alzheimer's disease) to see the 15 genes most strongly linked to it, ranked by the Open Targets association score, with links to Open Targets, ClinVar, OMIM, GWAS Catalog, ClinicalTrials.gov and PubMed. Tap any gene to open its full profile.
 
+On a disease page it also shows the features clinicians have recorded (Human
+Phenotype Ontology, each tappable for its definition), narrower forms of the
+condition to drill into, and the condition's other names.
+
 ## How to use
 Visit https://dhruvasharma2004.github.io/genedesk/ or open `index.html` in any modern browser. No install, no login, no server. Every lookup goes directly from your browser to the public APIs.
 
@@ -34,6 +38,7 @@ Found something missing, wrong or confusing? [Open an issue](https://github.com/
 - [UniProt REST API](https://rest.uniprot.org)
 - [Open Targets Platform](https://platform.opentargets.org) (disease–gene associations)
 - [Human Protein Atlas](https://www.proteinatlas.org) (tissue, cell type and blood expression)
+- [Human Phenotype Ontology](https://hpo.jax.org) via Open Targets (recorded features of a condition)
 
 GeneDesk stores no data and uses only public databases. It is not medical advice.
 

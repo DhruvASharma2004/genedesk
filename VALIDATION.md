@@ -147,3 +147,36 @@ returns focus to the term it was opened from instead of dropping it to the body.
 
 Checked in Chromium on the TP53 page: Enter opens, the popover is associated and
 `aria-expanded` is true, Escape closes and refocuses the term, Space reopens.
+
+## 9. The disease page
+
+The disease page had one card (linked genes) against the gene page's seven.
+Three were added, all from fields on the same Open Targets query, so the page
+still makes one request: features on record (Human Phenotype Ontology), more
+specific forms (ontology children, clickable), and other names (exact
+synonyms).
+
+Three things were wrong on the first pass and were fixed before committing:
+
+- **The card was titled "Signs and symptoms".** The HPO list for Alzheimer
+  disease also holds "Autosomal dominant inheritance", "Mitochondrial
+  inheritance" and "Late onset", which are not symptoms. Retitled "Features on
+  record", and the note now says the list can hold inheritance patterns and age
+  of onset. The note also says it is what has been seen, not a checklist.
+- **Printed in full, the definitions ran to 2,159 px** and swamped the page.
+  Each feature is now a glossary-style term: tap the name, read the definition.
+  337 px, and it reuses the gesture the rest of the site already teaches.
+- **The synonym list was mostly coding-system artefacts** — `[X]Dementia in
+  Alzheimer's disease`, `ALZHEIMER DIS`, `Dementia, Alzheimer Type`, and the
+  same name twice but for an apostrophe. Bracketed terms, inverted forms with
+  commas, `(disorder)`/`NOS` suffixes, shouted abbreviations and case-only
+  duplicates are dropped; 31 entries become 12 readable ones.
+
+A long feature name also dragged the list bullet down to its second line: a
+button lays its text out as one block even when its computed display is
+`inline`, so the marker aligned to the last line. `#dphen` now draws its own
+bullet in a baseline-aligned flex row.
+
+Checked in Chromium against the live Open Targets response for Alzheimer
+disease, captured by curl and replayed into the page (the sandbox browser
+cannot reach that host).

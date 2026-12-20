@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-h5ESh4/U5NgFp9JsvpkJpwlRAa7SEIMi0IctUpnoM2k=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gaF5lOkeWB6J/Gq2aJT20feLH65LxDntX0BO93sRI6w=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -133,8 +133,13 @@ section h2,.deep h2{font-size:clamp(30px,3.4vw,44px);margin-bottom:6px;max-width
 .glist .sc{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:#fff}
 .term{all:unset;cursor:help;border-bottom:1.5px dotted var(--acc);font:inherit;color:inherit}
 .term:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* A button lays its text out as one block even when inline, so a long feature
+   name drags the list marker down to its last line. Own bullet, baseline-aligned. */
+#dphen{list-style:none;padding-left:0!important}
+#dphen li{display:flex;gap:.5em;align-items:baseline;padding:3px 0}
+#dphen li::before{content:"\2022";color:var(--acc);flex:0 0 auto}
 .pop{position:absolute;z-index:20;background:#08100B;color:var(--ink);border:1px solid var(--line);border-left:3px solid var(--acc);padding:12px 14px;font-size:15px;line-height:1.45;box-shadow:0 20px 40px rgba(0,0,0,.5)}
-.pop b{font-family:'Instrument Serif',serif;font-weight:400;font-size:19px;text-transform:capitalize}
+.pop b{font-family:'Instrument Serif',serif;font-weight:400;font-size:19px;text-transform:none}
 .hint{font-size:14px;color:var(--mute);margin:0 0 16px}
 .hint span{border-bottom:1.5px dotted var(--acc)}
 .fbband{padding-top:0}
@@ -193,6 +198,11 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
       <div class="card"><h3>Genes most strongly linked to this disease</h3>
         <p class="why">Ranked by Open Targets' association score, from 0 to 1. It combines evidence from genetics, research papers, animal studies and approved drugs. Higher means stronger evidence. Tap a gene to see its full profile.</p>
         <ul class="glist" id="glist"></ul><div class="src" id="dcount"></div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>Features on record</h3><p class="why">What clinicians have recorded for this condition, each one tappable for the Human Phenotype Ontology's own definition. Alongside symptoms the list can hold inheritance patterns and typical age of onset. It is what has been seen, not a checklist: nobody has all of them, and someone can have the condition with none of them.</p><ul id="dphen"></ul><div class="src">Source: Human Phenotype Ontology via Open Targets</div></div>
+      <div class="card"><h3>More specific forms</h3><p class="why">Narrower conditions filed under this one. Tap to look one up, which often gives a sharper list of linked genes.</p><div class="alts" id="dkids"></div><div class="src">Source: EFO disease ontology via Open Targets</div></div>
+      <div class="card"><h3>Also called</h3><p class="why">Other names for the same condition. Useful for checking you have the right one, and for searching papers.</p><p id="dsyn"></p></div>
     </div>
     <section class="deep"><h2>Go deeper: this disease on each database</h2>
       <div class="links" id="dlinks"></div></section>
@@ -317,7 +327,7 @@ document.addEventListener('click',e=>{
   if(!t){ if(!e.target.closest('.pop')) hidePop(); return }
   if(popFor===t){hidePop();return}
   hidePop(); popFor=t; t.setAttribute('aria-expanded','true'); t.setAttribute('aria-describedby','pop');
-  pop.textContent=''; const b=document.createElement('b'); b.textContent=t.dataset.key; pop.append(b,document.createElement('br'),t.dataset.def);
+  pop.textContent=''; const b=document.createElement('b'); b.textContent=t.dataset.key.charAt(0).toUpperCase()+t.dataset.key.slice(1); pop.append(b,document.createElement('br'),t.dataset.def);
   pop.hidden=false;
   const r=t.getBoundingClientRect(), w=Math.min(320,innerWidth-24);
   pop.style.width=w+'px';
@@ -592,7 +602,7 @@ async function diseaseSearch(term){
 async function diseaseShow(id,alts=[]){
   setMode('disease'); status('Loading disease…'); $('out').classList.add('hidden');
   try{
-    const d=await ot(`query($id:String!){disease(efoId:$id){id name description associatedTargets(page:{index:0,size:15}){count rows{score target{approvedSymbol approvedName}}}}}`,{id});
+    const d=await ot(`query($id:String!){disease(efoId:$id){id name description synonyms{relation terms} children{id name} phenotypes(page:{index:0,size:12}){count rows{phenotypeHPO{name description}}} associatedTargets(page:{index:0,size:15}){count rows{score target{approvedSymbol approvedName}}}}}`,{id});
     const x=d.disease; if(!x){status('That disease could not be loaded.',true);return}
     $('q').value=x.name; setHash('disease='+x.id);
     $('dname').textContent=x.name;
@@ -613,6 +623,46 @@ async function diseaseShow(id,alts=[]){
       const sc=document.createElement('div'); sc.className='sc'; sc.textContent=r.score.toFixed(2);
       li.append(b,mid,sc); gl.appendChild(li);
     });
+    // Symptoms: the HPO name with its own definition underneath, so a reader
+    // meeting "hippocampal atrophy" is not left to look it up elsewhere.
+    const ph=(x.phenotypes?.rows||[]).map(r=>r.phenotypeHPO).filter(h=>h&&h.name);
+    const pl=$('dphen'); pl.innerHTML='';
+    if(!ph.length) pl.innerHTML='<li>None recorded for this condition.</li>';
+    // Printed in full these definitions run to several screens and swamp the
+    // page, so each feature reuses the glossary popover: tap the name, read the
+    // definition. Same gesture the rest of the site already teaches.
+    ph.forEach(h=>{
+      const li=document.createElement('li');
+      if(h.description){
+        const t=document.createElement('button'); t.type='button'; t.className='term';
+        t.textContent=h.name; t.dataset.key=h.name; t.dataset.def=h.description;
+        t.setAttribute('aria-expanded','false'); li.appendChild(t);
+      } else li.textContent=h.name;
+      pl.appendChild(li);
+    });
+
+    const kids=(x.children||[]).filter(c=>c&&c.name);
+    const kb=$('dkids'); kb.innerHTML='';
+    if(!kids.length) kb.textContent='None: this is already the most specific term on record.';
+    kids.slice(0,12).forEach(c=>{
+      const b=document.createElement('button'); b.type='button'; b.textContent=c.name;
+      b.addEventListener('click',()=>{diseaseShow(c.id);scrollTo(0,0)});
+      kb.appendChild(b);
+    });
+
+    // Exact synonyms only: the related and broad ones name other conditions.
+    // Ontology synonym lists carry coding-system artefacts: bracketed terms,
+    // shouted abbreviations (ALZHEIMER DIS), inverted index forms (Dementia,
+    // Alzheimer Type) and the same name twice but for an apostrophe. None of
+    // them help someone checking they have the right condition.
+    const seenSyn=new Set([x.name.toLowerCase().replace(/[^a-z0-9]+/g,'')]);
+    const syn=(x.synonyms||[]).filter(g=>g.relation==='hasExactSynonym')
+      .flatMap(g=>g.terms||[]).map(t=>String(t).trim())
+      .filter(t=>t && !/^\[/.test(t) && !/,/.test(t) && !/\(disorder|NOS\)|, NOS$/i.test(t))
+      .filter(t=>!(t.length>4 && t===t.toUpperCase()))
+      .filter(t=>{const k=t.toLowerCase().replace(/[^a-z0-9]+/g,''); return !seenSyn.has(k) && seenSyn.add(k)});
+    $('dsyn').textContent=syn.length?syn.slice(0,12).join(' · '):'No other names on record.';
+
     $('dcount').textContent=`Showing the top ${rows.length} of ${(x.associatedTargets?.count||0).toLocaleString()} genes with any evidence. Source: Open Targets Platform`;
     const n=encodeURIComponent(x.name);
     const L=[
