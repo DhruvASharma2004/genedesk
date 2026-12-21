@@ -180,3 +180,16 @@ bullet in a baseline-aligned flex row.
 Checked in Chromium against the live Open Targets response for Alzheimer
 disease, captured by curl and replayed into the page (the sandbox browser
 cannot reach that host).
+
+## 10. Back button and shareable links
+
+The hash was written with `replaceState` and read once at load, so the site kept
+no history of its own. Back left the site instead of returning to the previous
+gene, and pasting a GeneDesk link into the address bar of a tab already showing
+GeneDesk changed the URL without changing the page — confirmed on the live site,
+where `#cystic fibrosis` left an earlier INS page on screen.
+
+Each lookup is now a history entry, a `hashchange` listener routes, and a guard
+stops the site's own `setHash` from pushing a duplicate. Checked in Chromium:
+load `#TP53` → set the hash to `#BRCA1` → search CFTR → Back shows BRCA1 → Forward
+shows CFTR, four history entries, no console errors.

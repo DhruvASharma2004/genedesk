@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gaF5lOkeWB6J/Gq2aJT20feLH65LxDntX0BO93sRI6w=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DQTAkSRmWTVqOFdlnOxqPfhQKn8EKdp6Tmkv5cGQxuM=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -689,13 +689,29 @@ function setMode(m){
   const c=$('chips'); c.textContent='Try: ';
   CHIPS[m].forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.addEventListener('click',()=>m==='gene'?lookup(t):diseaseSearch(t));c.appendChild(b)});
 }
-function setHash(h){try{history.replaceState(null,'','#'+encodeURIComponent(h).replace(/%3D/g,'='))}catch(e){}}
+// The hash was written with replaceState and read once at load, so the site
+// had no history of its own: Back skipped every lookup and left the site, and
+// editing the hash or opening a link in the same tab did nothing. Each new
+// lookup is now a history entry, and the hash is what decides what is shown.
+let routed=null;
+function setHash(h){
+  const url='#'+encodeURIComponent(h).replace(/%3D/g,'=');
+  try{ h===routed ? history.replaceState(null,'',url) : history.pushState(null,'',url) }catch(e){}
+  routed=h;
+}
+function route(){
+  const h=decodeURIComponent(location.hash.slice(1));
+  if(h===routed) return;          // our own setHash, not a move through history
+  routed=h;                        // claim it first, so setHash does not push again
+  if(h.startsWith('disease=')) diseaseShow(h.slice(8)); else if(h) lookup(h);
+}
+addEventListener('hashchange',route);
 $('mGene').addEventListener('click',()=>{setMode('gene');$('q').value='';$('q').focus()});
 $('mDis').addEventListener('click',()=>{setMode('disease');$('q').value='';$('q').focus()});
 $('f').addEventListener('submit',e=>{e.preventDefault();mode==='gene'?lookup($('q').value):diseaseSearch($('q').value)});
 mode='';setMode('gene');
-const h=decodeURIComponent(location.hash.slice(1));
-if(h.startsWith('disease=')) diseaseShow(h.slice(8)); else if(h) lookup(h);
+const h0=decodeURIComponent(location.hash.slice(1));
+if(h0){routed=h0; if(h0.startsWith('disease=')) diseaseShow(h0.slice(8)); else lookup(h0);}
 }
 
 /* bring results into view: the search lives in the full-height hero */
