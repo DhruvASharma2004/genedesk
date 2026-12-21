@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-w+mmSXd30+6EhTh/1S4fCVdimpDjaThjSN+wOkkvnog=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vDP2mMkX9TfGeUFqOfoNtTqUSYc9oEqUfY2SkCZgl7s=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -189,6 +189,7 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
       <div class="card"><h3>What its protein does</h3><p class="why">Most genes are instructions for building a protein. This is what that protein does in the cell.</p><p id="func"></p><div class="src">Source: UniProt</div></div>
       <div class="card"><h3>Where in the cell</h3><p class="why">Which part of the cell the protein works in.</p><ul id="loc"></ul><div class="src">Source: UniProt</div></div>
       <div class="card"><h3>Where in the body</h3><p class="why">Whether this gene is switched on everywhere or mainly in one place, measured across human tissues, single cells and blood cells.</p><div id="gtex"></div><div class="src">Source: Human Protein Atlas</div></div>
+      <div class="card"><h3>Variants reported in this gene</h3><p class="why">How many DNA changes in this gene labs have submitted to ClinVar, and what they concluded about each. These are records, not how common the changes are in people: a variant with one report counts the same as one with fifty, a variant can appear in two rows when labs disagree, and almost everyone carries none of the disease-causing ones. It says nothing about any individual.</p><div id="cvar">Counting…</div><div class="src" id="cvarsrc"></div></div>
       <div class="card"><h3>Linked diseases</h3><p class="why">Conditions where changes (mutations) in this gene are known to play a role.</p><ul id="dis"></ul><div class="src">Source: UniProt</div></div>
       <div class="card"><h3>Biological processes</h3><p class="why">Gene Ontology (GO) terms: a standard vocabulary for the jobs genes take part in.</p><ul id="go"></ul><div class="src">Source: Gene Ontology via MyGene.info</div></div>
       <div class="card"><h3>Also known as</h3><p class="why">Older or alternative names. Useful when searching papers.</p><p id="alias"></p></div>
@@ -512,6 +513,7 @@ function render(g){
   $('func').textContent='Loading protein details…'; list($('loc'),[],'Loading…'); list($('dis'),[],'Loading…');
   $('gtex').innerHTML='<p class="why">Loading tissue activity…</p>';
   loadExpression(arr(g.ensembl)[0]?.gene);
+  loadVariants(g.symbol);
 }
 
 async function loadProtein(acc){
@@ -586,6 +588,47 @@ async function loadExpression(ensg){
   }catch(e){ note(e===404
       ? 'The Human Protein Atlas has no page for this gene. It covers protein-coding genes, so many non-coding genes are missing.'
       : 'Could not load tissue activity from the Human Protein Atlas right now.') }
+}
+
+const CVQ=[
+  ['Reported as disease-causing','("clinsig pathogenic"[Properties] OR "clinsig likely pathogenic"[Properties])'],
+  ['Uncertain: not enough evidence yet','"clinsig vus"[Properties]'],
+  ['Reported as harmless','("clinsig benign"[Properties] OR "clinsig likely benign"[Properties])'],
+];
+// One request per bucket, run one after another: NCBI allows three a second
+// from an address and answers a burst with an error page instead of counts.
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// Over its limit NCBI answers with an error page that carries no CORS header,
+// so the browser reports a network failure rather than a 429. One slow retry
+// turns that into a count instead of a shrug.
+async function clinvarCount(term,retry=true){
+  const u='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=clinvar&retmode=json&retmax=0&term='+encodeURIComponent(term);
+  try{
+    const r=await fetch(u);
+    if(!r.ok) throw new Error('ClinVar returned '+r.status);
+    const j=await r.json();
+    if(!j.esearchresult) throw new Error('ClinVar sent no count');
+    return parseInt(j.esearchresult.count,10)||0;
+  }catch(e){
+    if(!retry) throw e;
+    await wait(900);
+    return clinvarCount(term,false);
+  }
+}
+async function loadVariants(sym){
+  const box=$('cvar'); box.textContent='Counting\u2026'; $('cvarsrc').textContent='';
+  try{
+    const total=await clinvarCount(sym+'[gene]');
+    if(!total){box.textContent='No variant in this gene has been submitted to ClinVar.';return}
+    const out=[];
+    for(const [label,filter] of CVQ){await wait(350); out.push([label,await clinvarCount(sym+'[gene] AND '+filter)])}
+    const max=Math.max(...out.map(o=>o[1]),1);
+    box.innerHTML=out.map(([l,n])=>'<div class="tis"><b>'+esc(l)+'</b><i><span style="width:'
+      +Math.max(n?4:0,n/max*100).toFixed(0)+'%"></span></i><u>'+n.toLocaleString()+'</u></div>').join('');
+    $('cvarsrc').textContent=total.toLocaleString()+' records in all for '+sym+'. Source: ClinVar via NCBI E-utilities';
+  }catch(e){
+    box.textContent='Could not reach ClinVar just now ('+e.message+'). NCBI limits how often one computer may ask; the ClinVar link below shows the same records.';
+  }
 }
 
 async function ot(query,variables){

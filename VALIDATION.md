@@ -226,3 +226,35 @@ Checked in Chromium against the live response for Alzheimer disease, replayed
 into the page; `.drow` styling added because the row style it first borrowed
 was built for the expression bars and clipped the mechanism text. 390 px: no
 overflow, name and mechanism stack.
+
+## 12. Variants reported in a gene
+
+Someone arriving from a ClinVar result had nowhere to land: the gene page
+linked to ClinVar but said nothing about it. The page now counts the records
+for the gene in three buckets — reported as disease-causing, uncertain,
+reported as harmless — with the total underneath.
+
+Getting the query right took some care. `"pathogenic"[Clinical significance]`
+looks like a field filter but NCBI silently reduces it to `"pathogenic"[All
+Fields]`, which also matches *likely pathogenic* and *conflicting*; the
+translation stack in the response is what gives it away. The working filter is
+`"clinsig pathogenic"[Properties]`, and the uncertain bucket is
+`"clinsig vus"`, not `"clinsig uncertain"`, which matches nothing.
+
+The buckets use `OR` rather than summing two counts, because 217 TP53 records
+match both *pathogenic* and *likely pathogenic* and would otherwise be counted
+twice: 1,240 distinct records, not 1,457.
+
+Rate limiting shows up as a CORS error, not a 429 — over its limit NCBI returns
+an error page with no `Access-Control-Allow-Origin` header, so the browser
+reports a plain network failure. The four requests are spaced 350 ms apart and
+each retries once after 900 ms; the failure message now says NCBI limits how
+often one computer may ask and points at the ClinVar link below.
+
+Checked in Chromium against the live API: TP53 1,240 / 992 / 1,172 of 4,072,
+BRCA1 4,750 / 2,654 / 3,770 of 16,170, both matching the same queries run
+directly, and OR4F5 (23 records) renders without a special case.
+
+The wording does the work the numbers cannot: these are records and not
+frequencies, a variant can appear in two rows when labs disagree, and almost
+everyone carries none of the disease-causing ones.

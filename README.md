@@ -41,6 +41,7 @@ Found something missing, wrong or confusing? [Open an issue](https://github.com/
 - [Open Targets Platform](https://platform.opentargets.org) (disease–gene associations)
 - [Human Protein Atlas](https://www.proteinatlas.org) (tissue, cell type and blood expression)
 - [Human Phenotype Ontology](https://hpo.jax.org) via Open Targets (recorded features of a condition)
+- [ClinVar](https://www.ncbi.nlm.nih.gov/clinvar/) via NCBI E-utilities (counts of reported variants by what labs concluded)
 
 GeneDesk stores no data and uses only public databases. It is not medical advice.
 
