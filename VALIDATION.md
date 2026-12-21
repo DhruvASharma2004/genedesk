@@ -193,3 +193,36 @@ Each lookup is now a history entry, a `hashchange` listener routes, and a guard
 stops the site's own `setHash` from pushing a duplicate. Checked in Chromium:
 load `#TP53` → set the hash to `#BRCA1` → search CFTR → Back shows BRCA1 → Forward
 shows CFTR, four history entries, no console errors.
+
+## 11. Drugs tested for a condition
+
+The most common question a disease page invites is "what is being tried for
+this?", and Open Targets has the answer in `drugAndClinicalCandidates`. Three
+things had to be settled before it could go on the page.
+
+**It is heavy.** The field takes no pagination argument, so it returns
+everything: 441 rows for Alzheimer disease, 1,032 for breast cancer, 285 KB.
+Adding that to every disease page would have slowed the common case for a card
+most readers never open. It now loads only when asked for.
+
+**It is not a treatment list, and must not read as one.** Reaching a trial is
+not evidence that a drug works; caffeine sits at phase 3 for Alzheimer disease,
+and several approved entries are imaging agents rather than treatments. The
+card says so above the button, before anything loads, and the rows are grouped
+by the furthest stage reached so an approved drug is never confused with one
+that failed in phase 1.
+
+**Salt forms double the list.** Donepezil and donepezil hydrochloride, memantine
+and memantine hydrochloride, galantamine and galantamine hydrobromide are one
+drug to a reader. Folding by `parentMolecule` and keeping the furthest stage
+either form reached takes Alzheimer disease from 441 entries to 417, and the
+approved group from 24 to 21.
+
+Names are title-cased (Open Targets shouts them) and a drug with no recorded
+mechanism falls back to its type, or to "mechanism not recorded" rather than
+Open Targets' literal "Unknown".
+
+Checked in Chromium against the live response for Alzheimer disease, replayed
+into the page; `.drow` styling added because the row style it first borrowed
+was built for the expression bars and clipped the mechanism text. 390 px: no
+overflow, name and mechanism stack.

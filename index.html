@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DQTAkSRmWTVqOFdlnOxqPfhQKn8EKdp6Tmkv5cGQxuM=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-w+mmSXd30+6EhTh/1S4fCVdimpDjaThjSN+wOkkvnog=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -109,6 +109,12 @@ button:hover{background:var(--acc)}
 .tis i{flex:1;height:9px;border-radius:5px;background:rgba(255,255,255,.07);overflow:hidden}
 .tis i span{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#4b8f67,var(--acc))}
 .tis u{flex:0 0 56px;text-align:right;text-decoration:none;color:var(--mute);font-variant-numeric:tabular-nums}
+.drow{display:flex;gap:10px;margin:0 0 8px;font-size:13px;align-items:baseline}
+.drow b{flex:0 0 44%;font-weight:400;color:var(--ink);overflow-wrap:anywhere}
+.drow i{flex:1;font-style:normal;color:var(--mute);overflow-wrap:anywhere}
+.exph+.drow{margin-top:4px}
+.drow+.exph{margin-top:16px}
+@media(max-width:600px){.drow{display:block}.drow b{display:block}}
 .deep{margin-top:48px}
 section h2,.deep h2{font-size:clamp(30px,3.4vw,44px);margin-bottom:6px;max-width:none}
 .links{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:1px;margin-top:18px;background:var(--line);border:1px solid var(--line)}
@@ -202,6 +208,7 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
     <div class="grid">
       <div class="card"><h3>Features on record</h3><p class="why">What clinicians have recorded for this condition, each one tappable for the Human Phenotype Ontology's own definition. Alongside symptoms the list can hold inheritance patterns and typical age of onset. It is what has been seen, not a checklist: nobody has all of them, and someone can have the condition with none of them.</p><ul id="dphen"></ul><div class="src">Source: Human Phenotype Ontology via Open Targets</div></div>
       <div class="card"><h3>More specific forms</h3><p class="why">Narrower conditions filed under this one. Tap to look one up, which often gives a sharper list of linked genes.</p><div class="alts" id="dkids"></div><div class="src">Source: EFO disease ontology via Open Targets</div></div>
+      <div class="card"><h3>Drugs tested for this condition</h3><p class="why">Every drug that has reached a clinical trial for this condition, by the furthest stage it got to. Reaching a trial is not evidence that a drug works: most fail, and some of these were tried years ago and abandoned. This is a record of what has been tried, not advice, and not a list of what to take.</p><button type="button" class="more" id="ddrugbtn">Show the drugs tested</button><div id="ddrugs"></div><div class="src" id="ddrugsrc"></div></div>
       <div class="card"><h3>Also called</h3><p class="why">Other names for the same condition. Useful for checking you have the right one, and for searching papers.</p><p id="dsyn"></p></div>
     </div>
     <section class="deep"><h2>Go deeper: this disease on each database</h2>
@@ -663,6 +670,13 @@ async function diseaseShow(id,alts=[]){
       .filter(t=>{const k=t.toLowerCase().replace(/[^a-z0-9]+/g,''); return !seenSyn.has(k) && seenSyn.add(k)});
     $('dsyn').textContent=syn.length?syn.slice(0,12).join(' · '):'No other names on record.';
 
+    // 441 drug rows for Alzheimer disease, 1,032 for breast cancer: a third of
+    // a megabyte that most readers will not open. Fetched only when asked for.
+    const db=$('ddrugbtn');
+    $('ddrugs').innerHTML=''; $('ddrugsrc').textContent='';
+    db.hidden=false; db.disabled=false; db.textContent='Show the drugs tested';
+    db.onclick=()=>loadDrugs(x.id,db);
+
     $('dcount').textContent=`Showing the top ${rows.length} of ${(x.associatedTargets?.count||0).toLocaleString()} genes with any evidence. Source: Open Targets Platform`;
     const n=encodeURIComponent(x.name);
     const L=[
@@ -681,6 +695,62 @@ async function diseaseShow(id,alts=[]){
 // ---------- Mode, chips, hash ----------
 let mode='gene';
 const CHIPS={gene:['TP53','BRCA1','CFTR','HTT','APOE'],disease:["Alzheimer's disease",'breast cancer','cystic fibrosis','type 2 diabetes',"Parkinson's disease"]};
+const STAGE=[['APPROVAL','Approved for this condition'],['PHASE_4','Phase 4 trials'],['PHASE_3','Phase 3 trials'],
+ ['PHASE_2_3','Phase 2/3 trials'],['PHASE_2','Phase 2 trials'],['PHASE_1_2','Phase 1/2 trials'],['PHASE_1','Phase 1 trials'],
+ ['EARLY_PHASE_1','Early phase 1 trials'],['IND','Cleared to start trials'],['PRECLINICAL','Before human trials'],
+ ['UNKNOWN','Stage not recorded']];
+const STAGE_I=Object.fromEntries(STAGE.map(([k],i)=>[k,i]));
+// Open Targets shouts drug names (AXITINIB); leave acronyms and coded names alone.
+const titleCase=n=>String(n).replace(/\S+/g,w=>/[a-z0-9]/.test(w)||w.length<4?w:w[0]+w.slice(1).toLowerCase());
+
+async function loadDrugs(id,btn){
+  btn.disabled=true; btn.textContent='Loading\u2026';
+  try{
+    const d=await ot(`query($id:String!){disease(efoId:$id){drugAndClinicalCandidates{rows{maxClinicalStage drug{id name drugType parentMolecule{id name} mechanismsOfAction{rows{mechanismOfAction}}}}}}}`,{id});
+    let rows=(d.disease&&d.disease.drugAndClinicalCandidates&&d.disease.drugAndClinicalCandidates.rows)||[];
+    const box=$('ddrugs'); box.innerHTML='';
+    if(!rows.length){btn.hidden=true;box.textContent='No drug has reached a clinical trial for this condition in Open Targets\u2019 records.';return}
+    btn.hidden=true;
+    // Donepezil and donepezil hydrochloride are the same drug to a reader, and
+    // the list is full of such pairs. Fold salts into the parent molecule and
+    // keep the furthest stage either form reached.
+    const by=new Map();
+    rows.forEach(r=>{
+      const par=r.drug.parentMolecule, key=(par&&par.id)||r.drug.id, name=(par&&par.name)||r.drug.name;
+      const rank=STAGE_I[r.maxClinicalStage]??99, cur=by.get(key);
+      if(!cur||rank<cur.rank) by.set(key,{rank,name,stage:r.maxClinicalStage,drug:r.drug});
+      else if(!cur.moa) cur.moa=r.drug;
+    });
+    rows=[...by.values()].sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name));
+    const approved=rows.filter(r=>r.stage==='APPROVAL').length;
+    const late=rows.filter(r=>/PHASE_3|PHASE_4|PHASE_2_3/.test(r.stage)).length;
+    const sum=document.createElement('p'); sum.className='why';
+    sum.textContent=rows.length+' drugs have reached a trial for this condition: '+approved+' approved for it, '+late+' that got to a late-stage trial, the rest earlier than that.';
+    box.appendChild(sum);
+    let stage=null;
+    rows.slice(0,40).forEach(r=>{
+      if(r.stage!==stage){
+        stage=r.stage;
+        const h=document.createElement('div'); h.className='exph';
+        h.textContent=(STAGE.find(k=>k[0]===stage)||[null,stage])[1];
+        box.appendChild(h);
+      }
+      const li=document.createElement('div'); li.className='drow';
+      const b=document.createElement('b'); b.textContent=titleCase(r.name); li.appendChild(b);
+      const src=[r.drug,r.moa].filter(Boolean);
+      const moa=src.map(x=>((x.mechanismsOfAction||{}).rows||[])[0]).find(m=>m&&m.mechanismOfAction);
+      const type=src.map(x=>x.drugType).find(t=>t&&!/^unknown$/i.test(t));
+      const i=document.createElement('i');
+      i.textContent=moa?moa.mechanismOfAction:(type||'mechanism not recorded');
+      li.appendChild(i); box.appendChild(li);
+    });
+    $('ddrugsrc').textContent=(rows.length>40?'Showing the 40 furthest along of '+rows.length+'. ':'')+'Source: Open Targets Platform (ChEMBL, ClinicalTrials.gov and drug regulators)';
+  }catch(e){
+    btn.disabled=false; btn.textContent='Show the drugs tested';
+    $('ddrugs').textContent='Could not load the drug list ('+e.message+').';
+  }
+}
+
 function setMode(m){
   if(m===mode&&$('chips').childElementCount) return;
   mode=m;

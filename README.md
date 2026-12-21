@@ -25,7 +25,9 @@ Type a disease (e.g. Alzheimer's disease) to see the 15 genes most strongly link
 
 On a disease page it also shows the features clinicians have recorded (Human
 Phenotype Ontology, each tappable for its definition), narrower forms of the
-condition to drill into, and the condition's other names.
+condition to drill into, the condition's other names, and — on request, because
+the list is large — every drug that has reached a clinical trial for it, grouped
+by the furthest stage it got to.
 
 ## How to use
 Visit https://dhruvasharma2004.github.io/genedesk/ or open `index.html` in any modern browser. No install, no login, no server. Every lookup goes directly from your browser to the public APIs.
