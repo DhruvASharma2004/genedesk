@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vDP2mMkX9TfGeUFqOfoNtTqUSYc9oEqUfY2SkCZgl7s=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UhUE7duJ2gNKgdVG/L8JFhX0mUrapZ7GJ7Si3H7Ifw4=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -78,6 +78,8 @@ button:hover{background:var(--acc)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;font-size:13px;color:#A9B4AE;align-items:center}
 .chips button{min-height:34px;padding:0 12px;background:transparent;border:1px solid rgba(255,255,255,.2);color:#DDE7E0;letter-spacing:.06em;text-transform:none;font-size:13px}
 .chips button:hover{border-color:var(--acc);color:var(--acc);background:transparent}
+.chips .cn{color:#8C978F;margin-left:7px}
+.chips button:hover .cn{color:inherit}
 .mode{display:inline-flex;border:1px solid rgba(255,255,255,.2);padding:3px;margin-bottom:14px;background:rgba(2,3,8,.5)}
 .mode button{background:none;min-height:38px;padding:0 16px;color:#C6CFCA}
 .mode button:hover{background:rgba(255,255,255,.06)}
@@ -737,7 +739,11 @@ async function diseaseShow(id,alts=[]){
 
 // ---------- Mode, chips, hash ----------
 let mode='gene';
-const CHIPS={gene:['TP53','BRCA1','CFTR','HTT','APOE'],disease:["Alzheimer's disease",'breast cancer','cystic fibrosis','type 2 diabetes',"Parkinson's disease"]};
+// A row of bare symbols means nothing to someone who does not already know
+// them, which is the audience. Each example says what it is, and one of them
+// is a plain word to show that the official symbol is not required.
+const CHIPS={gene:[['TP53','cancer'],['CFTR','cystic fibrosis'],['APOE',"Alzheimer's risk"],['HTT',"Huntington's"],['insulin','a plain name works too']],
+ disease:[["Alzheimer's disease"],['breast cancer'],['cystic fibrosis'],['type 2 diabetes'],["Parkinson's disease"]]};
 const STAGE=[['APPROVAL','Approved for this condition'],['PHASE_4','Phase 4 trials'],['PHASE_3','Phase 3 trials'],
  ['PHASE_2_3','Phase 2/3 trials'],['PHASE_2','Phase 2 trials'],['PHASE_1_2','Phase 1/2 trials'],['PHASE_1','Phase 1 trials'],
  ['EARLY_PHASE_1','Early phase 1 trials'],['IND','Cleared to start trials'],['PRECLINICAL','Before human trials'],
@@ -800,7 +806,13 @@ function setMode(m){
   $('mGene').setAttribute('aria-pressed',m==='gene'); $('mDis').setAttribute('aria-pressed',m==='disease');
   $('q').placeholder=m==='gene'?'e.g. TP53, BRCA1, CFTR, APOE':"e.g. Alzheimer's disease, cystic fibrosis";
   const c=$('chips'); c.textContent='Try: ';
-  CHIPS[m].forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.addEventListener('click',()=>m==='gene'?lookup(t):diseaseSearch(t));c.appendChild(b)});
+  CHIPS[m].forEach(([t,note])=>{
+    const b=document.createElement('button'); b.type='button';
+    b.appendChild(document.createTextNode(t));
+    if(note){const n=document.createElement('span'); n.className='cn'; n.textContent=note; b.appendChild(n)}
+    b.addEventListener('click',()=>m==='gene'?lookup(t):diseaseSearch(t));
+    c.appendChild(b);
+  });
 }
 // The hash was written with replaceState and read once at load, so the site
 // had no history of its own: Back skipped every lookup and left the site, and

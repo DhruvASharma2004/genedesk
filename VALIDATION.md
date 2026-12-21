@@ -258,3 +258,15 @@ directly, and OR4F5 (23 records) renders without a special case.
 The wording does the work the numbers cannot: these are records and not
 frequencies, a variant can appear in two rows when labs disagree, and almost
 everyone carries none of the disease-causing ones.
+
+## 13. The examples on the home page
+
+The home page offered five examples — TP53, BRCA1, CFTR, HTT, APOE — which say
+nothing at all to someone who does not already know gene symbols, and that is
+the audience the site is for. Each example now says what it is (TP53 · cancer,
+APOE · Alzheimer's risk), and one of them is the plain word *insulin*, to show
+that the official symbol is not required. BRCA1 was dropped to keep the row
+short; it is the one symbol a non-specialist is most likely to know already.
+
+Checked at 1250 px and 390 px: no overflow, the row wraps to three lines on a
+phone, and clicking the *insulin* chip resolves to INS.
