@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-I2TInPliGUU31JszMtlo92Dy/tmzto08MQZp5eRIuJM=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5EP1su91zF763x4bsvGZtgMfNQE3ScWZXrUrHtUvcP0=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -141,6 +141,10 @@ section h2,.deep h2{font-size:clamp(30px,3.4vw,44px);margin-bottom:6px;max-width
 .glist .sc{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:#fff}
 .term{all:unset;cursor:help;border-bottom:1.5px dotted var(--acc);font:inherit;color:inherit}
 .term:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.dlink{all:unset;cursor:pointer;border-bottom:1.5px dotted var(--acc);font:inherit;color:inherit;text-align:left}
+.dlink:hover,.dlink:focus-visible{color:var(--acc)}
+.dlink:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#dis li{margin-bottom:3px}
 /* A button lays its text out as one block even when inline, so a long feature
    name drags the list marker down to its last line. Own bullet, baseline-aligned. */
 #dphen{list-style:none;padding-left:0!important}
@@ -192,7 +196,7 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
       <div class="card"><h3>Where in the cell</h3><p class="why">Which part of the cell the protein works in.</p><ul id="loc"></ul><div class="src">Source: UniProt</div></div>
       <div class="card"><h3>Where in the body</h3><p class="why">Whether this gene is switched on everywhere or mainly in one place, measured across human tissues, single cells and blood cells.</p><div id="gtex"></div><div class="src">Source: Human Protein Atlas</div></div>
       <div class="card"><h3>Variants reported in this gene</h3><p class="why">How many DNA changes in this gene labs have submitted to ClinVar, and what they concluded about each. These are records, not how common the changes are in people: a variant with one report counts the same as one with fifty, a variant can appear in two rows when labs disagree, and almost everyone carries none of the disease-causing ones. It says nothing about any individual.</p><div id="cvar">Counting…</div><div class="src" id="cvarsrc"></div></div>
-      <div class="card"><h3>Linked diseases</h3><p class="why">Conditions where changes (mutations) in this gene are known to play a role.</p><ul id="dis"></ul><div class="src">Source: UniProt</div></div>
+      <div class="card"><h3>Linked diseases</h3><p class="why">Conditions where changes (mutations) in this gene are known to play a role. Tap one to see the genes linked to it.</p><ul id="dis"></ul><div class="src">Source: UniProt</div></div>
       <div class="card"><h3>Biological processes</h3><p class="why">Gene Ontology (GO) terms: a standard vocabulary for the jobs genes take part in.</p><ul id="go"></ul><div class="src">Source: Gene Ontology via MyGene.info</div></div>
       <div class="card"><h3>Also known as</h3><p class="why">Older or alternative names. Useful when searching papers.</p><p id="alias"></p></div>
     </div>
@@ -334,6 +338,7 @@ let popFor=null;
 function hidePop(){pop.hidden=true; if(popFor){popFor.setAttribute('aria-expanded','false');popFor.removeAttribute('aria-describedby')} popFor=null}
 document.addEventListener('click',e=>{
   const t=e.target.closest('.term');
+  if(t&&!t.dataset.def) return;   // a .term with nothing to explain is not a popover
   if(!t){ if(!e.target.closest('.pop')) hidePop(); return }
   if(popFor===t){hidePop();return}
   hidePop(); popFor=t; t.setAttribute('aria-expanded','true'); t.setAttribute('aria-describedby','pop');
@@ -358,6 +363,24 @@ function shortText(el,text,n=2){
   el.appendChild(document.createElement('br')); el.appendChild(b);
 }
 const cleanNCBI=s=>String(s).replace(/\s*\[provided by[^\]]*\]\.?/gi,'').replace(/\s*\((PMIDs?|PubMed)[^)]*\)/gi,'').trim();
+// The disease page says "tap a gene to see its full profile", but the gene
+// page listed its diseases as dead text, so the two halves only joined up in
+// one direction. UniProt writes them as "Hyperproinsulinemia (HPRI)"; the
+// abbreviation in brackets is not what Open Targets indexes, so it is dropped
+// from the lookup while staying on the label.
+function diseaseList(items){
+  const el=$('dis'); el.innerHTML='';
+  if(!items.length){el.innerHTML='<li>'+esc('No diseases listed in UniProt. Check ClinVar and OMIM below.')+'</li>';return}
+  items.forEach(name=>{
+    const li=document.createElement('li');
+    const b=document.createElement('button'); b.type='button'; b.className='dlink';
+    b.textContent=name;
+    const q=String(name).replace(/\s*\([^)]*\)\s*$/,'').trim()||name;
+    b.addEventListener('click',()=>{diseaseSearch(q);scrollTo(0,0)});
+    li.appendChild(b); el.appendChild(li);
+  });
+}
+
 function list(el,items,empty){el.innerHTML=items.length?items.map(i=>'<li>'+esc(i)+'</li>').join(''):'<li>'+esc(empty)+'</li>'}
 
 function links(g,u){
@@ -529,7 +552,7 @@ async function loadProtein(acc){
     const loc=[...new Set(c.filter(x=>x.commentType==='SUBCELLULAR LOCATION').flatMap(x=>arr(x.subcellularLocations).map(l=>l.location?.value)).filter(Boolean))];
     list($('loc'),loc,'Not recorded');
     const dis=c.filter(x=>x.commentType==='DISEASE'&&x.disease).map(x=>x.disease.diseaseId+(x.disease.acronym?' ('+x.disease.acronym+')':''));
-    list($('dis'),dis,'No diseases listed in UniProt. Check ClinVar and OMIM below.');
+    diseaseList(dis);
   }catch(e){$('func').textContent='Could not load protein details from UniProt right now.';list($('loc'),[],'Unavailable');list($('dis'),[],'Unavailable')}
 }
 

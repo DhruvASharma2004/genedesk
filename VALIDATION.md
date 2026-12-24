@@ -297,3 +297,31 @@ axe-core reports 0 violations on the home and gene views after everything added
 in sections 9 to 13. The disease view could not be audited here: the sandbox
 browser cannot reach Open Targets, so the page never renders and the audit
 passes vacuously. It needs checking against the live site.
+
+## 15. Walking the live site as a first-time visitor
+
+Two findings, one fixed here.
+
+**The gene page was a dead end for diseases.** The disease page tells you to
+tap a gene to see its profile, and that works; the gene page listed its linked
+diseases as plain text. The two halves of the site only joined up in one
+direction. Each linked disease is now a button that opens the disease page.
+UniProt writes these as "Hyperproinsulinemia (HPRI)", and the bracketed
+abbreviation is not what Open Targets indexes, so it is stripped from the
+lookup while staying on the label.
+
+Making those buttons `.term` reused the glossary class and therefore the
+glossary click handler, which threw `Cannot read properties of undefined` on
+`dataset.key` for a button with no definition attached. Caught in the browser
+before committing. They now have their own `.dlink` class, and the glossary
+handler ignores any `.term` with no definition rather than throwing.
+
+**The search box sits below the fold on a narrow screen.** At 606 px (Chrome's
+narrowest window) the hero canvas fills the top of the viewport and the search
+field — the whole point of the page — is not visible until you scroll. Not
+fixed: the hero is a deliberate design choice and shrinking it on small screens
+is the owner's call, not a bug to quietly patch.
+
+Checked after the change at 390 px: no overflow, tapping a disease opens the
+disease page, Back returns to the gene, the glossary popovers still work, and
+no console errors.
