@@ -270,3 +270,30 @@ short; it is the one symbol a non-specialist is most likely to know already.
 
 Checked at 1250 px and 390 px: no overflow, the row wraps to three lines on a
 phone, and clicking the *insulin* chip resolves to INS.
+
+## 14. How long each card takes
+
+Measured at 390 px, time from navigation until each card is readable:
+
+| Card | Before | After |
+|---|---|---|
+| Gene symbol and identity | 0.9 s | 0.9 s |
+| Where in the body | 1.5 s | 1.5 s |
+| What its protein does | 2.0 s | 2.0 s |
+| Variants reported | **4.6 s** | **1.7–3.2 s** |
+
+The variants card was the slowest thing on the page, and the cause was this
+file's own rate-limit caution: four ClinVar requests, each awaiting the one
+before, with a deliberate 350 ms gap between them. NCBI's three-a-second limit
+needs the gaps, not the waiting. The three bucket requests now start 350 ms
+apart but run concurrently, so the card costs one round trip plus 700 ms rather
+than four round trips plus a second of sleeping. Request count is unchanged, and
+so is the spacing NCBI sees.
+
+Counted on the gene page: nine external requests in all — four to ClinVar, two
+for fonts, one each to MyGene, UniProt and the Human Protein Atlas.
+
+axe-core reports 0 violations on the home and gene views after everything added
+in sections 9 to 13. The disease view could not be audited here: the sandbox
+browser cannot reach Open Targets, so the page never renders and the audit
+passes vacuously. It needs checking against the live site.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UhUE7duJ2gNKgdVG/L8JFhX0mUrapZ7GJ7Si3H7Ifw4=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-I2TInPliGUU31JszMtlo92Dy/tmzto08MQZp5eRIuJM=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -622,8 +622,14 @@ async function loadVariants(sym){
   try{
     const total=await clinvarCount(sym+'[gene]');
     if(!total){box.textContent='No variant in this gene has been submitted to ClinVar.';return}
-    const out=[];
-    for(const [label,filter] of CVQ){await wait(350); out.push([label,await clinvarCount(sym+'[gene] AND '+filter)])}
+    // NCBI allows three requests a second, so the buckets start 350ms apart —
+    // but they run at the same time rather than each waiting for the last,
+    // which is what made this card the slowest thing on the page.
+    const counts=await Promise.all(CVQ.map(async ([label,filter],i)=>{
+      await wait(i*350);
+      return [label,await clinvarCount(sym+'[gene] AND '+filter)];
+    }));
+    const out=counts;
     const max=Math.max(...out.map(o=>o[1]),1);
     box.innerHTML=out.map(([l,n])=>'<div class="tis"><b>'+esc(l)+'</b><i><span style="width:'
       +Math.max(n?4:0,n/max*100).toFixed(0)+'%"></span></i><u>'+n.toLocaleString()+'</u></div>').join('');
