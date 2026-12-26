@@ -325,3 +325,25 @@ is the owner's call, not a bug to quietly patch.
 Checked after the change at 390 px: no overflow, tapping a disease opens the
 disease page, Back returns to the gene, the glossary popovers still work, and
 no console errors.
+
+## 16. A test suite, and proof that it fails
+
+Everything above this line was checked by hand, once, by driving a browser and
+writing down what happened. That catches a bug the day it is made and nothing
+after. `tests/run_tests.py` now makes 24 checks over search, the disease
+fallback, ClinVar counts, linked diseases, history, the glossary, expression
+and mobile layout.
+
+Every external API is mocked from `tests/fixtures`. That is deliberate rather
+than lazy: a live suite would test whether NCBI is up, and ClinVar in
+particular answers a burst with a header-less error page that a browser reports
+as a CORS failure, so live tests would fail intermittently for reasons that have
+nothing to do with this code. An unmocked request fails the run rather than
+passing silently, so a new API call cannot slip in untested.
+
+A suite that has never failed is not evidence of anything, so two real
+regressions were reintroduced and the suite was run against them: removing the
+`name:` query that makes "insulin" work, and reverting the history fix to
+`replaceState`. Six checks failed, 18 of 24 passed, and restoring both files
+returned it to 24 of 24. The suite catches the two bugs this project actually
+had.

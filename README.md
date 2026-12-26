@@ -29,6 +29,18 @@ condition to drill into, the condition's other names, and — on request, becaus
 the list is large — every drug that has reached a clinical trial for it, grouped
 by the furthest stage it got to.
 
+## Tests
+
+```
+pip install playwright && python -m playwright install chromium
+python3 tests/run_tests.py
+```
+
+24 behaviour checks covering search, the disease fallback, ClinVar counts,
+history, the glossary and mobile layout. Every external API is mocked from
+`tests/fixtures`, so the suite is offline and deterministic — it tests this
+site's logic, not whether NCBI is up. They run on every push.
+
 ## How to use
 Visit https://dhruvasharma2004.github.io/genedesk/ or open `index.html` in any modern browser. No install, no login, no server. Every lookup goes directly from your browser to the public APIs.
 
