@@ -372,3 +372,52 @@ Checked by breaking two more things on purpose: dropping `done(box)` so
 `aria-busy` is never cleared, and disabling the `parentMolecule` fold so
 Donepezil and Donepezil Hydrochloride both appear. Three checks failed, 32 of
 35 passed, and restoring the file returned it to 35.
+
+## 18. The search box on a phone's first screen
+
+On a phone the hero pushed the headline down by 52% of the viewport so the
+sphere could show above it, which put the search field — the point of the page —
+below the fold. Measured before the change: not visible on arrival at 390×844,
+360×740 or 375×667.
+
+The first attempt simply shrank and lifted the sphere by fixed fractions of the
+height. That cleared the fold and put the sphere behind the navigation:
+"GitHub" was printed across it on every phone, a legibility regression caught
+only by looking at a screenshot, since every number checked was fine.
+
+What fixed it properly:
+
+- **One geometry, shared.** The drawing code measures where the nav ends and
+  hangs the sphere just below it, then publishes the sphere's bottom edge as a
+  CSS variable. The headline starts 8 px below that. The two cannot drift
+  apart, because the layout reads the drawing's own number rather than a
+  parallel guess at it.
+- **The nav stays on one row.** Below 480 px it had been wrapping onto a second
+  line, 40 px taller.
+- **On short phones only** (narrow and under 760 px tall), the decorative
+  eyebrow line is hidden and the sphere also shrinks with the height.
+
+Nothing changes above 900 px wide: the laptop view is untouched.
+
+| Screen | Search box bottom / viewport | On arrival |
+| --- | --- | --- |
+| iPhone 14, 390×844 | 737 / 844 | visible |
+| Android, 360×800 | 754 / 800 | visible |
+| Small Android, 360×740 | 696 / 740 | visible |
+| iPhone SE, 375×667 | 656 / 667 | visible (button just below) |
+| iPhone Plus, 414×896 | 681 / 896 | visible |
+| Laptop, 1280×800 | 607 / 800 | visible, unchanged |
+
+Phones in landscape (around 800×400) still need a scroll: a headline and a
+search box do not fit in 400 px, and shrinking the type to force it would hurt
+every other size.
+
+Two older defects in the same strip were fixed alongside. The brand link read
+"←DHRUVASYSTEM" because it is `inline-flex`, which discards the spaces between
+its parts; it now has an explicit gap. And on 360 px screens the two mode
+buttons wrapped to two lines each.
+
+The suite gained ten checks (45 in all): at three phone sizes, the search box is
+on screen without scrolling, the nav is one row, and the headline starts below
+the sphere, which starts below the nav. Putting the old 52vh padding back fails
+all three fold checks; restoring the change returns the suite to 45 of 45.

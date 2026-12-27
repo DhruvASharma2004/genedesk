@@ -269,6 +269,27 @@ def main():
                   m.evaluate("document.documentElement.scrollWidth"
                              "-document.documentElement.clientWidth"), lambda n: n <= 0)
 
+            print("\nfirst screen on phones")
+            for w, h in [(390, 844), (360, 740), (375, 667)]:
+                ph = ctx.new_page()
+                ph.set_viewport_size({"width": w, "height": h})
+                ph.goto(f"{base}/")
+                ph.wait_for_timeout(1500)
+                g = ph.evaluate("""()=>{
+                    const q=document.getElementById('q').getBoundingClientRect();
+                    const nav=document.querySelector('.top').getBoundingClientRect();
+                    const h1=document.querySelector('.hero h1').getBoundingClientRect();
+                    const sb=parseFloat(getComputedStyle(document.querySelector('.hero')).getPropertyValue('--sb'))||0;
+                    const rows=new Set([...document.querySelectorAll('.top nav a')].map(a=>Math.round(a.getBoundingClientRect().top))).size;
+                    return {box:q.bottom, vh:innerHeight, nav:nav.bottom, h1:h1.top, sb:sb, rows:rows};}""")
+                check(f"{w}x{h}: the search box is on screen without scrolling", g["box"] <= g["vh"], True)
+                check(f"{w}x{h}: the nav stays on one row", g["rows"], 1)
+                check(f"{w}x{h}: the headline starts below the sphere", g["h1"] >= g["sb"] > g["nav"], True)
+                ph.close()
+            check("the brand keeps its spaces",
+                  page.eval_on_selector(".top .home", "e=>getComputedStyle(e).columnGap"),
+                  lambda v: v not in ("normal", "0px"))
+
             check("no console errors anywhere", errors, [])
             browser.close()
     finally:
