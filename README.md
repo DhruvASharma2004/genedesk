@@ -36,11 +36,18 @@ pip install playwright && python -m playwright install chromium
 python3 tests/run_tests.py
 ```
 
-35 behaviour checks covering search, the disease fallback, ClinVar counts,
-the drug list, history, the glossary, loading states, keyboard reach and
-mobile layout. Every external API is mocked from
-`tests/fixtures`, so the suite is offline and deterministic — it tests this
-site's logic, not whether NCBI is up. They run on every push.
+74 behaviour checks covering search, the disease fallback, ClinVar counts,
+the drug list, history, the glossary, loading states, caching, keyboard reach
+and mobile layout. Every external API is mocked from `tests/fixtures`, so the
+suite is offline and deterministic — it tests this site's logic, not whether
+NCBI is up. They run on every push.
+
+Among them, eleven checks break each database in turn and assert that the page
+says so: that a failed ClinVar call explains NCBI's rate limit rather than
+blaming the reader, that a missing Human Protein Atlas page is distinguished
+from an unreachable one, that no card is left spinning, and that a failure
+raises no uncaught exception. Every one of those messages was previously
+unexercised and could have rotted silently.
 
 ## How to use
 Visit https://dhruvasharma2004.github.io/genedesk/ or open `index.html` in any modern browser. No install, no login, no server. Every lookup goes directly from your browser to the public APIs.
@@ -57,6 +64,15 @@ Found something missing, wrong or confusing? [Open an issue](https://github.com/
 - [ClinVar](https://www.ncbi.nlm.nih.gov/clinvar/) via NCBI E-utilities (counts of reported variants by what labs concluded)
 
 GeneDesk stores no data and uses only public databases. It is not medical advice.
+
+Responses are cached in memory for the life of a page load, so returning to a
+gene does not re-ask every database. This matters most for NCBI, which answers
+an over-rate-limit request with a header-less error page that a browser reports
+as a CORS failure. A failed request is not cached, so a retry is a real retry.
+
+The typefaces are served from this repository rather than from Google Fonts, so
+visiting GeneDesk announces nothing to a third party. The only hosts the page
+contacts are the five data APIs above, and a test asserts it.
 
 ## Status
 Early prototype. Human genes only.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ksbLhUI/j6ZyWmL8a8YceY97mUNxwYKJ3JIGQAVfUG4=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LozNy+O46zyV5NbLoduLRtLEcwjLCmLTq065tpLjiFo=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -20,7 +20,20 @@
 <meta property="og:image:alt" content="GeneDesk showing the TP53 gene summary">
 <meta name="theme-color" content="#020308">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+/* Self-hosted so the page asks nothing of a third party. These were served
+   from Google Fonts, which meant every visitor's browser announced itself to
+   Google before a single gene was looked up. Latin subsets only, which is
+   what this interface uses. */
+@font-face{font-family:'Geist';font-style:normal;font-weight:300;font-display:swap;src:url(fonts/geist-300.woff2) format('woff2')}
+@font-face{font-family:'Geist';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/geist-400.woff2) format('woff2')}
+@font-face{font-family:'Geist';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/geist-500.woff2) format('woff2')}
+@font-face{font-family:'Geist';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/geist-600.woff2) format('woff2')}
+@font-face{font-family:'Geist Mono';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/geist-mono-400.woff2) format('woff2')}
+@font-face{font-family:'Geist Mono';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/geist-mono-500.woff2) format('woff2')}
+@font-face{font-family:'Instrument Serif';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/instrument-serif-400.woff2) format('woff2')}
+@font-face{font-family:'Instrument Serif';font-style:italic;font-weight:400;font-display:swap;src:url(fonts/instrument-serif-400-italic.woff2) format('woff2')}
+</style>
 <style>
 *{box-sizing:border-box}html{background:#020308;scroll-behavior:smooth}
 body{margin:0;background:#020308;color:#E9ECF5;font:300 16px/1.7 Geist,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;--a:#9BE39A;--b:#1D5A33}
@@ -485,9 +498,9 @@ async function lookup(term){
           return diseaseShow(d[0].id,d.slice(1,4));
         }
       }
-      const r=await fetch(`https://mygene.info/v3/query?q=${encodeURIComponent(q)}&species=human&fields=${fields}&size=8`);
+      const r=await getJSON(`https://mygene.info/v3/query?q=${encodeURIComponent(q)}&species=human&fields=${fields}&size=8`);
       if(!r.ok) throw new Error('MyGene.info returned '+r.status);
-      hits=(await r.json()).hits||[];
+      hits=r.json.hits||[];
       if(named) hits=namedLike(hits,named);
       if(hits.length) break;
     }
@@ -560,11 +573,34 @@ function render(g){
   loadVariants(g.symbol);
 }
 
+/* One in-memory cache for the life of the page. Looking a gene up twice, or
+   going Back to it, would otherwise re-ask every database. NCBI matters most:
+   it answers an over-rate-limit request with a header-less error page that the
+   browser reports as a CORS failure, so repeat traffic does not just cost
+   time, it breaks the card. The promise is cached rather than the value, so
+   two callers asking at the same moment share one request; a rejected promise
+   is dropped again so a later retry is a real retry. Status is returned
+   alongside the body because each caller words its own failure. */
+const CACHE=new Map();
+async function getJSON(url,init){
+  const key=init&&init.body ? url+'\n'+init.body : url;
+  if(CACHE.has(key)) return CACHE.get(key);
+  const p=(async()=>{
+    const r=await fetch(url,init);
+    const out={ok:r.ok,status:r.status,json:null};
+    if(r.ok){ try{ out.json=await r.json(); }catch(e){ out.ok=false; } }
+    return out;
+  })();
+  CACHE.set(key,p);
+  p.catch(()=>CACHE.delete(key));
+  return p;
+}
+
 async function loadProtein(acc){
   try{
-    const r=await fetch(`https://rest.uniprot.org/uniprotkb/${encodeURIComponent(acc)}?format=json&fields=cc_function,cc_subcellular_location,cc_disease`);
+    const r=await getJSON(`https://rest.uniprot.org/uniprotkb/${encodeURIComponent(acc)}?format=json&fields=cc_function,cc_subcellular_location,cc_disease`);
     if(!r.ok) throw 0;
-    const c=(await r.json()).comments||[];
+    const c=r.json.comments||[];
     const fn=c.filter(x=>x.commentType==='FUNCTION').flatMap(x=>arr(x.texts).map(t=>t.value)).join(' ');
     done($('func'));
     if(fn) shortText($('func'),fn.replace(/\s*\(PubMed:[^)]*\)/g,''));
@@ -616,10 +652,10 @@ async function loadExpression(ensg){
   const note=t=>{done(box);box.innerHTML='<p class="why" style="margin:0">'+esc(t)+'</p>'};
   if(!ensg) return note('No Ensembl ID for this gene, so tissue activity cannot be looked up.');
   try{
-    const r=await fetch('https://www.proteinatlas.org/'+encodeURIComponent(ensg)+'.json');
+    const r=await getJSON('https://www.proteinatlas.org/'+encodeURIComponent(ensg)+'.json');
     if(r.status===404) throw 404;
     if(!r.ok) throw 0;
-    const d=await r.json();
+    const d=r.json;
     const parts=[
       expRow('Across tissues',d['RNA tissue specificity'],d['RNA tissue distribution'],d['RNA tissue specific nTPM']),
       expRow('Across cell types',d['RNA single cell type specificity'],d['RNA single cell type distribution'],d['RNA single cell type specific nCPM']),
@@ -650,9 +686,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function clinvarCount(term,retry=true){
   const u='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=clinvar&retmode=json&retmax=0&term='+encodeURIComponent(term);
   try{
-    const r=await fetch(u);
+    const r=await getJSON(u);
     if(!r.ok) throw new Error('ClinVar returned '+r.status);
-    const j=await r.json();
+    const j=r.json;
     if(!j.esearchresult) throw new Error('ClinVar sent no count');
     return parseInt(j.esearchresult.count,10)||0;
   }catch(e){
@@ -686,9 +722,9 @@ async function loadVariants(sym){
 }
 
 async function ot(query,variables){
-  const r=await fetch(OT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
+  const r=await getJSON(OT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
   if(!r.ok) throw new Error('Open Targets returned '+r.status);
-  const j=await r.json(); if(j.errors) throw new Error(j.errors[0].message); return j.data;
+  const j=r.json; if(j.errors) throw new Error(j.errors[0].message); return j.data;
 }
 async function diseaseLookup(term){
   const d=await ot(`query($q:String!){search(queryString:$q,entityNames:["disease"],page:{index:0,size:6}){hits{id name}}}`,{q:term});

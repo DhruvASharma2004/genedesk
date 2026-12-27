@@ -10,11 +10,14 @@ reasons that have nothing to do with the code.
     python3 tests/run_tests.py            # headless, prints a summary
     python3 tests/run_tests.py -v         # also prints each passing check
 """
+import collections
 import json
+import urllib.parse
 import pathlib
 import re
 import sys
 import threading
+import time
 import functools
 import http.server
 import socketserver
@@ -49,12 +52,35 @@ def fixture(name):
 # state is observable rather than a race.
 SLOW_CLINVAR = 0.0
 
+# Hosts to fail, for the failure-path checks. The page carries a written
+# message for every API it calls; without these, none of those messages is
+# ever executed and they could rot unnoticed.
+FAIL_HOSTS = set()
+# Hosts to answer with an HTTP error rather than a dropped connection.
+STATUS_HOSTS = {}
+# Every outbound request the page makes, counted by host, so the cache can be
+# shown to prevent a second one rather than merely claimed to.
+REQUESTS = collections.Counter()
+
 
 # ---------------------------------------------------------------- mock router
 def route_all(route):
     """Answer every external request from a fixture, by what was asked for."""
     url = route.request.url
     body = None
+    REQUESTS[urllib.parse.urlsplit(url).hostname or url] += 1
+
+    for host in STATUS_HOSTS:
+        if host in url:
+            route.fulfill(status=STATUS_HOSTS[host], content_type="text/plain",
+                          body="error",
+                          headers={"access-control-allow-origin": "*",
+                                   "cache-control": "no-store"})
+            return
+    for host in FAIL_HOSTS:
+        if host in url:
+            route.abort()
+            return
 
     if "mygene.info" in url:
         q = route.request.url.split("q=")[1].split("&")[0]
@@ -90,18 +116,14 @@ def route_all(route):
         post = route.request.post_data or ""
         if "entityNames" in post:
             term = json.loads(post).get("variables", {}).get("q", "").lower()
-            known = ("breast cancer", "cystic fibrosis", "hyperproinsulinemia", "diabetes")
+            known = ("breast cancer", "cystic fibrosis", "hyperproinsulinemia",
+                     "diabetes", "li-fraumeni")
             body = fixture("ot_search.json" if any(k in term for k in known)
                            else "ot_search_empty.json")
         elif "drugAndClinicalCandidates" in post:
             body = fixture("ot_drugs.json")
         else:
             body = fixture("ot_disease.json")
-
-    elif "fonts.googleapis.com" in url or "fonts.gstatic.com" in url:
-        # Webfonts are not under test and the network is not available here.
-        route.fulfill(status=200, content_type="text/css", body="")
-        return
 
     if body is None:
         # An unmocked external call is itself a finding: fail loudly rather
@@ -110,8 +132,12 @@ def route_all(route):
         failures.append(f"unmocked request: {url}")
         route.abort()
         return
+    # no-store: without it Chromium serves later navigations from its HTTP
+    # cache and the route handler never runs, so a host set to fail would
+    # quietly keep returning its fixture.
     route.fulfill(status=200, content_type="application/json", body=body,
-                  headers={"access-control-allow-origin": "*"})
+                  headers={"access-control-allow-origin": "*",
+                           "cache-control": "no-store"})
 
 
 def serve(directory):
@@ -126,8 +152,19 @@ def serve(directory):
 
 
 # --------------------------------------------------------------------- checks
+_nav = [0]
+
+
 def gene_page(page, base, term, wait=6000):
-    page.goto(f"{base}/#{term}")
+    """Load a gene page as a genuinely new document.
+
+    page.goto() to a URL that differs only in its fragment is a
+    same-document navigation: nothing reloads and no request is made, so a
+    second visit to #TP53 would silently re-assert against the previous
+    render. A changing query string forces a real load every time.
+    """
+    _nav[0] += 1
+    page.goto(f"{base}/?n={_nav[0]}#{term}")
     page.wait_for_timeout(wait)
 
 
@@ -219,7 +256,7 @@ def main():
                   page.inner_text("#gtex"), lambda s: "pancreas" in s.lower())
 
             print("\ndrugs tested (disease page)")
-            page.goto(f"{base}/#disease=MONDO_0014535")
+            page.goto(f"{base}/?n={_nav[0]}#disease=MONDO_0014535"); _nav[0] += 1
             page.wait_for_timeout(3000)
             check("the drug list is not loaded until asked for",
                   page.inner_text("#ddrugs").strip(), "")
@@ -239,7 +276,12 @@ def main():
             print("\nloading states")
             global SLOW_CLINVAR
             SLOW_CLINVAR = 1.5
-            page.goto(f"{base}/#TP53")
+            # wait_until="commit" returns as soon as the document starts,
+            # rather than after every request finishes. Without it the
+            # observation window opens only once loading is already over, and
+            # the check silently tests nothing.
+            _nav[0] += 1
+            page.goto(f"{base}/?n={_nav[0]}#TP53", wait_until="commit")
             page.wait_for_timeout(1200)
             check("a card still loading is marked busy for screen readers",
                   page.eval_on_selector("#cvar", "e=>e.getAttribute('aria-busy')"), "true")
@@ -251,6 +293,163 @@ def main():
             check("so is the tissue card",
                   page.eval_on_selector("#gtex", "e=>e.getAttribute('aria-busy')"), None)
             SLOW_CLINVAR = 0.0
+
+            # Every API the page calls has a written failure message. Without
+            # these checks none of that text is ever executed, so it could
+            # break or disappear and CI would stay green.
+            print("\nwhen a database is down")
+            global FAIL_HOSTS, STATUS_HOSTS
+            errs_before = len(errors)
+
+            FAIL_HOSTS = {"mygene.info"}
+            gene_page(page, base, "TP53", wait=4000)
+            check("a gene lookup that cannot reach MyGene says so",
+                  page.inner_text("#status"),
+                  lambda s: "Could not reach the databases" in s)
+            check("and tells the reader what to do about it",
+                  page.inner_text("#status"), lambda s: "internet connection" in s)
+
+            FAIL_HOSTS = {"rest.uniprot.org"}
+            gene_page(page, base, "TP53", wait=7000)
+            check("the protein card names UniProt when UniProt is down",
+                  page.inner_text("#func"),
+                  lambda s: "Could not load protein details" in s)
+            check("and does not sit there marked busy",
+                  page.eval_on_selector("#func", "e=>e.closest('[aria-busy]')"), None)
+            check("the rest of the page still renders",
+                  page.inner_text("#sym"), "TP53")
+
+            FAIL_HOSTS = {"eutils.ncbi.nlm.nih.gov"}
+            gene_page(page, base, "TP53", wait=9000)
+            check("the variants card explains a ClinVar failure",
+                  page.inner_text("#cvar"), lambda s: "Could not reach ClinVar" in s)
+            check("and points at the rate limit rather than blaming the reader",
+                  page.inner_text("#cvar"), lambda s: "how often" in s)
+            check("the variants card is no longer busy",
+                  page.eval_on_selector("#cvar", "e=>e.getAttribute('aria-busy')"), None)
+
+            # HPA answers 404 for genes it has no page for, which is a
+            # different thing from being unreachable, and says so.
+            FAIL_HOSTS = set()
+            STATUS_HOSTS = {"proteinatlas.org": 404}
+            gene_page(page, base, "TP53", wait=7000)
+            check("a missing Human Protein Atlas page is explained, not blamed",
+                  page.inner_text("#gtex"), lambda s: "no page for this gene" in s)
+            STATUS_HOSTS = {}
+
+            FAIL_HOSTS = {"opentargets.org"}
+            gene_page(page, base, "breast cancer", wait=6000)
+            check("a disease search that cannot reach Open Targets says so",
+                  page.inner_text("#status"),
+                  lambda s: "Could not reach Open Targets" in s
+                  or "Nothing found" in s)
+
+            page.goto(f"{base}/?n={_nav[0]}#disease=MONDO_0014535"); _nav[0] += 1
+            page.wait_for_timeout(5000)
+            check("a disease page that cannot load says so",
+                  page.inner_text("#status"),
+                  lambda s: "Could not load this disease" in s)
+            FAIL_HOSTS = set()
+
+            # The drugs list is fetched on demand, so its failure path is
+            # separate from the rest of the disease page.
+            page.goto(f"{base}/?n={_nav[0]}#disease=MONDO_0014535"); _nav[0] += 1
+            page.wait_for_timeout(4000)
+            FAIL_HOSTS = {"opentargets.org"}
+            page.eval_on_selector("#ddrugbtn", "e=>e.click()")
+            page.wait_for_timeout(3500)
+            check("a failed drug lookup explains itself",
+                  page.inner_text("#ddrugs"), lambda s: "Could not load" in s)
+            check("and the button comes back so it can be retried",
+                  page.eval_on_selector("#ddrugbtn", "e=>e.disabled"), False)
+            FAIL_HOSTS = set()
+
+            check("no card anywhere is left marked busy after a failure",
+                  page.eval_on_selector_all("[aria-busy='true']", "e=>e.length"), 0)
+
+            # This section deliberately breaks the network, so failed requests
+            # are the point and not a finding. An uncaught exception still is:
+            # keep those and drop the rest before the console check at the end.
+            provoked = errors[errs_before:]
+            del errors[errs_before:]
+            check("a database failure raises no uncaught exception",
+                  [e for e in provoked
+                   if "Failed to load resource" not in e], [])
+
+            print("\ncaching")
+            # The cache lives for one page load, so the repeat has to happen
+            # inside the same document: follow a linked disease and come back.
+            gene_page(page, base, "insulin", wait=8000)
+            before = REQUESTS.copy()
+            page.eval_on_selector("#dis button", "e=>e.click()")
+            page.wait_for_timeout(3000)
+            page.go_back()
+            page.wait_for_timeout(6000)
+            check("returning to a gene re-asks MyGene nothing",
+                  REQUESTS["mygene.info"] - before["mygene.info"], 0)
+            check("nor UniProt",
+                  REQUESTS["rest.uniprot.org"] - before["rest.uniprot.org"], 0)
+            check("nor ClinVar, which is the rate-limited one",
+                  REQUESTS["eutils.ncbi.nlm.nih.gov"]
+                  - before["eutils.ncbi.nlm.nih.gov"], 0)
+            check("and the gene page still shows its data",
+                  page.inner_text("#sym"), "INS")
+
+            # Opening a linked disease must add exactly one history entry, or
+            # Back either does nothing or skips the gene page entirely.
+            for gene, sym in (("insulin", "INS"), ("TP53", "TP53")):
+                gene_page(page, base, gene, wait=8000)
+                if not page.eval_on_selector_all("#dis button", "e=>e.length"):
+                    continue
+                n0 = page.evaluate("history.length")
+                page.eval_on_selector("#dis button", "e=>e.click()")
+                page.wait_for_timeout(3000)
+                check(f"opening a disease from {gene} adds one history entry",
+                      page.evaluate("history.length") - n0, 1)
+                page.go_back()
+                page.wait_for_timeout(6000)
+                check(f"and Back returns to {sym}",
+                      page.inner_text("#sym") if page.is_visible("#sym")
+                      else "(gene page not shown)", sym)
+
+            # A failed request must not be cached, or the card could never
+            # recover without a reload.
+            FAIL_HOSTS = {"eutils.ncbi.nlm.nih.gov"}
+            gene_page(page, base, "BRCA1", wait=8000)
+            FAIL_HOSTS = set()
+            n = REQUESTS["eutils.ncbi.nlm.nih.gov"]
+            page.evaluate("() => { location.hash = '#TP53'; }")
+            page.wait_for_timeout(7000)
+            check("a failed lookup is not cached, so a retry really retries",
+                  REQUESTS["eutils.ncbi.nlm.nih.gov"] - n, lambda k: k > 0)
+            errs = [e for e in errors if "Failed to load resource" not in e]
+            del errors[:]
+            errors.extend(errs)
+
+            print("\nthird parties")
+            # The page used to pull webfonts from Google, so every visitor's
+            # browser announced itself there before a gene was looked up. The
+            # fonts are now served from this origin; these pin that down.
+            allowed = {"mygene.info", "rest.uniprot.org", "www.proteinatlas.org",
+                       "eutils.ncbi.nlm.nih.gov", "api.platform.opentargets.org"}
+            check("the page talks to no host but the data APIs",
+                  sorted(set(REQUESTS) - allowed), [])
+            check("and to Google in particular, not at all",
+                  [h for h in REQUESTS if "google" in h or "gstatic" in h], [])
+
+            gene_page(page, base, "TP53", wait=7000)
+            fonts = page.evaluate("""() => performance.getEntriesByType('resource')
+                .filter(r => r.name.includes('.woff2'))
+                .map(r => r.name.split('/').pop())""")
+            check("the self-hosted fonts are actually fetched",
+                  len(fonts), lambda n: n >= 2)
+            check("and all of them come from this origin",
+                  page.evaluate("""() => performance.getEntriesByType('resource')
+                      .filter(r => r.name.includes('.woff2'))
+                      .every(r => r.name.startsWith(location.origin))"""), True)
+            check("the display face is the one that was asked for",
+                  page.evaluate("getComputedStyle(document.querySelector('h1'))"
+                                ".fontFamily"), lambda f: "Instrument Serif" in f)
 
             print("\nkeyboard")
             page.goto(f"{base}/")
