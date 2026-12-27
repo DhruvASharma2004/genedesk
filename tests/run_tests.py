@@ -426,6 +426,39 @@ def main():
             del errors[:]
             errors.extend(errs)
 
+            print("\nthe home page's own claim")
+            # The hero promises links to a number of databases. That number was
+            # three too high: it said "twelve more" beside UCSC, GenBank and
+            # GTEx, which would be fifteen, while the table holds twelve in
+            # total. A tool whose whole pitch is being straight about evidence
+            # cannot overstate its own coverage, so the claim is pinned here
+            # and will fail if either side drifts.
+            WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                     "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                     "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
+                     "fifteen": 15}
+            page.goto(f"{base}/?claim=1")
+            page.wait_for_timeout(1500)
+            hero = " ".join(page.inner_text("body").split())
+            m = re.search(r"the exact page on (.+?) and (?:up to )?(\w+) more databases",
+                          hero)
+            check("the home page states how many databases it links to",
+                  bool(m), True)
+            named = [n.strip() for n in m.group(1).split(",")] if m else []
+            claimed = len(named) + WORDS.get(m.group(2), -1) if m else -1
+
+            gene_page(page, base, "TP53", wait=8000)
+            offered = page.eval_on_selector_all(
+                "#links a b",
+                "e=>e.map(x=>x.textContent.replace(' \u2197','').trim())")
+            check("the gene page links out to every database it can",
+                  len(offered), 12)
+            check("and the home page does not promise more than that",
+                  claimed, lambda c: 0 < c <= len(offered))
+            check("the databases it names by name are actually among them",
+                  [n for n in named
+                   if not any(n.split()[0] in o for o in offered)], [])
+
             print("\nthird parties")
             # The page used to pull webfonts from Google, so every visitor's
             # browser announced itself there before a gene was looked up. The
