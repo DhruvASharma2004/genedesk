@@ -45,6 +45,11 @@ def fixture(name):
     return (FIX / name).read_text()
 
 
+# Set to a number of seconds to make ClinVar answer slowly, so the loading
+# state is observable rather than a race.
+SLOW_CLINVAR = 0.0
+
+
 # ---------------------------------------------------------------- mock router
 def route_all(route):
     """Answer every external request from a fixture, by what was asked for."""
@@ -70,6 +75,8 @@ def route_all(route):
         body = fixture("hpa_ins.json" if "ENSG00000254647" in url else "hpa_tp53.json")
 
     elif "eutils.ncbi.nlm.nih.gov" in url:
+        if SLOW_CLINVAR:
+            __import__("time").sleep(SLOW_CLINVAR)
         if "clinsig+pathogenic" in url or "clinsig%20pathogenic" in url:
             body = fixture("clinvar_pathogenic.json")
         elif "clinsig+vus" in url or "clinsig%20vus" in url:
@@ -210,6 +217,48 @@ def main():
             gene_page(page, base, "insulin")
             check("tissue expression renders",
                   page.inner_text("#gtex"), lambda s: "pancreas" in s.lower())
+
+            print("\ndrugs tested (disease page)")
+            page.goto(f"{base}/#disease=MONDO_0014535")
+            page.wait_for_timeout(3000)
+            check("the drug list is not loaded until asked for",
+                  page.inner_text("#ddrugs").strip(), "")
+            check("the button offers it", page.is_visible("#ddrugbtn"), True)
+            page.click("#ddrugbtn")
+            page.wait_for_timeout(2000)
+            names = page.eval_on_selector_all("#ddrugs .drow b", "e=>e.map(x=>x.textContent)")
+            check("salt forms fold into the parent molecule",
+                  names, lambda n: "Donepezil" in n and not any("Hydrochloride" in x for x in n))
+            check("stages are grouped, approved first",
+                  page.eval_on_selector_all("#ddrugs .exph", "e=>e[0] && e[0].textContent"),
+                  lambda t: "Approved" in (t or ""))
+            check("shouted names are title-cased", names, lambda n: "Caffeine" in n)
+            check("the count is honest about folding",
+                  page.inner_text("#ddrugs"), lambda s: "2 drugs" in s)
+
+            print("\nloading states")
+            global SLOW_CLINVAR
+            SLOW_CLINVAR = 1.5
+            page.goto(f"{base}/#TP53")
+            page.wait_for_timeout(1200)
+            check("a card still loading is marked busy for screen readers",
+                  page.eval_on_selector("#cvar", "e=>e.getAttribute('aria-busy')"), "true")
+            check("and says what it is doing",
+                  page.inner_text("#cvar"), lambda s: "ClinVar" in s)
+            page.wait_for_timeout(9000)
+            check("busy is cleared once the counts arrive",
+                  page.eval_on_selector("#cvar", "e=>e.getAttribute('aria-busy')"), None)
+            check("so is the tissue card",
+                  page.eval_on_selector("#gtex", "e=>e.getAttribute('aria-busy')"), None)
+            SLOW_CLINVAR = 0.0
+
+            print("\nkeyboard")
+            page.goto(f"{base}/")
+            page.wait_for_timeout(1500)
+            check("every example chip is reachable by keyboard",
+                  page.eval_on_selector_all(
+                      "#chips button",
+                      "e=>e.every(b=>b.tabIndex>=0 && !b.disabled)"), True)
 
             print("\nlayout")
             m = ctx.new_page()

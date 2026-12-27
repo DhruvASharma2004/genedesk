@@ -36,8 +36,9 @@ pip install playwright && python -m playwright install chromium
 python3 tests/run_tests.py
 ```
 
-24 behaviour checks covering search, the disease fallback, ClinVar counts,
-history, the glossary and mobile layout. Every external API is mocked from
+35 behaviour checks covering search, the disease fallback, ClinVar counts,
+the drug list, history, the glossary, loading states, keyboard reach and
+mobile layout. Every external API is mocked from
 `tests/fixtures`, so the suite is offline and deterministic — it tests this
 site's logic, not whether NCBI is up. They run on every push.
 

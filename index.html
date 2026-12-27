@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5EP1su91zF763x4bsvGZtgMfNQE3ScWZXrUrHtUvcP0=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ksbLhUI/j6ZyWmL8a8YceY97mUNxwYKJ3JIGQAVfUG4=' 'sha256-HGnpLbl0sEqBQA8ceJJ+3hCyC8BlVkSwAUK/6VkOwLY='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -141,6 +141,9 @@ section h2,.deep h2{font-size:clamp(30px,3.4vw,44px);margin-bottom:6px;max-width
 .glist .sc{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:#fff}
 .term{all:unset;cursor:help;border-bottom:1.5px dotted var(--acc);font:inherit;color:inherit}
 .term:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wait{color:var(--mute);animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.wait{animation:none}}
 .dlink{all:unset;cursor:pointer;border-bottom:1.5px dotted var(--acc);font:inherit;color:inherit;text-align:left}
 .dlink:hover,.dlink:focus-visible{color:var(--acc)}
 .dlink:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -232,6 +235,17 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
 <script>
 {
 const $=id=>document.getElementById(id);
+// A card still loading says so and keeps saying so: aria-busy for screen
+// readers, a slow pulse for everyone else. Static grey text reads as a final
+// answer, which is how "Counting…" came to look like a stuck page.
+function waiting(el,msg){
+  el.innerHTML='';
+  el.setAttribute('aria-busy','true');
+  const p=document.createElement('p'); p.className='why wait'; p.textContent=msg;
+  el.appendChild(p);
+}
+function done(el){el.removeAttribute('aria-busy')}
+
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>x==null?[]:Array.isArray(x)?x:[x];
 const CHR={1:248.96,2:242.19,3:198.3,4:190.21,5:181.54,6:170.81,7:159.35,8:145.14,9:138.39,10:133.8,11:135.09,12:133.28,13:114.36,14:107.04,15:101.99,16:90.34,17:83.26,18:80.37,19:58.62,20:64.44,21:46.71,22:50.82,X:156.04,Y:57.23,MT:0.017};
@@ -478,7 +492,7 @@ async function lookup(term){
     render(g);
     otherMatches(hits.filter(h=>h!==g&&h.symbol),term);
     const sp=g.uniprot?.['Swiss-Prot']; const u=arr(sp)[0]; links(g,u);
-    if(u) loadProtein(u); else {$('func').textContent='No reviewed protein entry. This gene may not make a protein.';list($('loc'),[],'Not applicable');list($('dis'),[],'None listed in UniProt')}
+    if(u) loadProtein(u); else {done($('func'));$('func').textContent='No reviewed protein entry. This gene may not make a protein.';list($('loc'),[],'Not applicable');list($('dis'),[],'None listed in UniProt')}
     status(g.symbol.toUpperCase()!==term.replace(/\s+/g,'').toUpperCase()?`Showing ${g.symbol} (matched "${term}").`:'');
     if(!$('status').textContent) $('status').classList.add('hidden');
     $('out').classList.remove('hidden');
@@ -535,8 +549,9 @@ function render(g){
   const bp=[...new Set(arr(g.go?.BP).map(x=>x.term))].slice(0,8);
   list($('go'),bp,'No processes recorded');
   $('alias').textContent=arr(g.alias).join(', ')||'No other names recorded.';
-  $('func').textContent='Loading protein details…'; list($('loc'),[],'Loading…'); list($('dis'),[],'Loading…');
-  $('gtex').innerHTML='<p class="why">Loading tissue activity…</p>';
+  waiting($('func'),'Reading the protein entry…');
+  list($('loc'),[],'Reading the protein entry…'); list($('dis'),[],'Reading the protein entry…');
+  waiting($('gtex'),'Measuring tissue activity…');
   loadExpression(arr(g.ensembl)[0]?.gene);
   loadVariants(g.symbol);
 }
@@ -547,13 +562,14 @@ async function loadProtein(acc){
     if(!r.ok) throw 0;
     const c=(await r.json()).comments||[];
     const fn=c.filter(x=>x.commentType==='FUNCTION').flatMap(x=>arr(x.texts).map(t=>t.value)).join(' ');
+    done($('func'));
     if(fn) shortText($('func'),fn.replace(/\s*\(PubMed:[^)]*\)/g,''));
-    else $('func').textContent='UniProt has no function description for this protein.';
+    else {done($('func'));$('func').textContent='UniProt has no function description for this protein.'}
     const loc=[...new Set(c.filter(x=>x.commentType==='SUBCELLULAR LOCATION').flatMap(x=>arr(x.subcellularLocations).map(l=>l.location?.value)).filter(Boolean))];
     list($('loc'),loc,'Not recorded');
     const dis=c.filter(x=>x.commentType==='DISEASE'&&x.disease).map(x=>x.disease.diseaseId+(x.disease.acronym?' ('+x.disease.acronym+')':''));
     diseaseList(dis);
-  }catch(e){$('func').textContent='Could not load protein details from UniProt right now.';list($('loc'),[],'Unavailable');list($('dis'),[],'Unavailable')}
+  }catch(e){done($('func'));$('func').textContent='Could not load protein details from UniProt right now.';list($('loc'),[],'Unavailable');list($('dis'),[],'Unavailable')}
 }
 
 // ---------- Disease search (Open Targets Platform) ----------
@@ -593,7 +609,7 @@ function expRow(label,spec,dist,values){
 
 async function loadExpression(ensg){
   const box=$('gtex');
-  const note=t=>{box.innerHTML='<p class="why" style="margin:0">'+esc(t)+'</p>'};
+  const note=t=>{done(box);box.innerHTML='<p class="why" style="margin:0">'+esc(t)+'</p>'};
   if(!ensg) return note('No Ensembl ID for this gene, so tissue activity cannot be looked up.');
   try{
     const r=await fetch('https://www.proteinatlas.org/'+encodeURIComponent(ensg)+'.json');
@@ -606,6 +622,7 @@ async function loadExpression(ensg){
       expRow('In blood cells',d['RNA blood cell specificity'],d['RNA blood cell distribution'],d['RNA blood cell specific nTPM'])
     ].filter(Boolean);
     if(!parts.length) return note('The Human Protein Atlas has no expression measurement for this gene.');
+    done(box);
     const html=parts.join('');
     // The nTPM footnote only earns its place when a number is actually on screen.
     box.innerHTML=html+(html.includes('class="tis"')
@@ -641,10 +658,10 @@ async function clinvarCount(term,retry=true){
   }
 }
 async function loadVariants(sym){
-  const box=$('cvar'); box.textContent='Counting\u2026'; $('cvarsrc').textContent='';
+  const box=$('cvar'); waiting(box,'Counting variants in ClinVar\u2026'); $('cvarsrc').textContent='';
   try{
     const total=await clinvarCount(sym+'[gene]');
-    if(!total){box.textContent='No variant in this gene has been submitted to ClinVar.';return}
+    if(!total){done(box);box.textContent='No variant in this gene has been submitted to ClinVar.';return}
     // NCBI allows three requests a second, so the buckets start 350ms apart —
     // but they run at the same time rather than each waiting for the last,
     // which is what made this card the slowest thing on the page.
@@ -654,10 +671,12 @@ async function loadVariants(sym){
     }));
     const out=counts;
     const max=Math.max(...out.map(o=>o[1]),1);
+    done(box);
     box.innerHTML=out.map(([l,n])=>'<div class="tis"><b>'+esc(l)+'</b><i><span style="width:'
       +Math.max(n?4:0,n/max*100).toFixed(0)+'%"></span></i><u>'+n.toLocaleString()+'</u></div>').join('');
     $('cvarsrc').textContent=total.toLocaleString()+' records in all for '+sym+'. Source: ClinVar via NCBI E-utilities';
   }catch(e){
+    done(box);
     box.textContent='Could not reach ClinVar just now ('+e.message+'). NCBI limits how often one computer may ask; the ClinVar link below shows the same records.';
   }
 }
@@ -782,7 +801,7 @@ const STAGE_I=Object.fromEntries(STAGE.map(([k],i)=>[k,i]));
 const titleCase=n=>String(n).replace(/\S+/g,w=>/[a-z0-9]/.test(w)||w.length<4?w:w[0]+w.slice(1).toLowerCase());
 
 async function loadDrugs(id,btn){
-  btn.disabled=true; btn.textContent='Loading\u2026';
+  btn.disabled=true; btn.textContent='Loading\u2026'; btn.classList.add('wait');
   try{
     const d=await ot(`query($id:String!){disease(efoId:$id){drugAndClinicalCandidates{rows{maxClinicalStage drug{id name drugType parentMolecule{id name} mechanismsOfAction{rows{mechanismOfAction}}}}}}}`,{id});
     let rows=(d.disease&&d.disease.drugAndClinicalCandidates&&d.disease.drugAndClinicalCandidates.rows)||[];
@@ -824,7 +843,7 @@ async function loadDrugs(id,btn){
     });
     $('ddrugsrc').textContent=(rows.length>40?'Showing the 40 furthest along of '+rows.length+'. ':'')+'Source: Open Targets Platform (ChEMBL, ClinicalTrials.gov and drug regulators)';
   }catch(e){
-    btn.disabled=false; btn.textContent='Show the drugs tested';
+    btn.disabled=false; btn.classList.remove('wait'); btn.textContent='Show the drugs tested';
     $('ddrugs').textContent='Could not load the drug list ('+e.message+').';
   }
 }

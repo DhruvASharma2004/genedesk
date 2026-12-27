@@ -347,3 +347,28 @@ regressions were reintroduced and the suite was run against them: removing the
 `replaceState`. Six checks failed, 18 of 24 passed, and restoring both files
 returned it to 24 of 24. The suite catches the two bugs this project actually
 had.
+
+## 17. Loading states, and eleven more checks
+
+"Counting…" in flat grey read as a finished answer rather than work in
+progress, which is why the variants card looked stuck for its two or three
+seconds. Every loading placeholder now says what it is doing in full
+("Counting variants in ClinVar…", "Reading the protein entry…", "Measuring
+tissue activity…"), carries `aria-busy` so a screen reader is told the card is
+still filling, and breathes slowly — suppressed under
+`prefers-reduced-motion`.
+
+`aria-busy` has to be cleared on every path out, including the error and
+not-found ones, or a screen reader is left waiting for a card that already
+finished. That is the kind of thing nobody notices by looking, so it is tested
+rather than trusted.
+
+The suite went from 24 checks to 35, covering the drug list on the disease page
+(loaded only on request, salt forms folded, stages grouped, names title-cased),
+the loading states, and keyboard reach of the example chips. The drug list
+needed a click rather than a page load, which is why it had no coverage before.
+
+Checked by breaking two more things on purpose: dropping `done(box)` so
+`aria-busy` is never cleared, and disabling the `parentMolecule` fold so
+Donepezil and Donepezil Hydrochloride both appear. Three checks failed, 32 of
+35 passed, and restoring the file returned it to 35.
