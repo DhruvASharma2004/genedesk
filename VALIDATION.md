@@ -403,8 +403,8 @@ Nothing changes above 900 px wide: the laptop view is untouched.
 | --- | --- | --- |
 | iPhone 14, 390×844 | 737 / 844 | visible |
 | Android, 360×800 | 754 / 800 | visible |
-| Small Android, 360×740 | 696 / 740 | visible |
-| iPhone SE, 375×667 | 656 / 667 | visible (button just below) |
+| Small Android, 360×740 | 578 / 740 | visible |
+| iPhone SE, 375×667 | 567 / 667 | visible, with the button and the first example chips |
 | iPhone Plus, 414×896 | 681 / 896 | visible |
 | Laptop, 1280×800 | 607 / 800 | visible, unchanged |
 
@@ -421,3 +421,17 @@ The suite gained ten checks (45 in all): at three phone sizes, the search box is
 on screen without scrolling, the nav is one row, and the headline starts below
 the sphere, which starts below the nav. Putting the old 52vh padding back fails
 all three fold checks; restoring the change returns the suite to 45 of 45.
+
+**CI caught a margin that was too thin.** The first version of this change
+passed all 45 checks here and failed one in CI: the iPhone SE fold check. The
+search box had cleared the bottom edge by 11 px on this machine, and the CI
+runner's fallback fonts wrap the intro a little longer. Real phones vary the
+same way, so the fix was more room rather than a looser test. On short phones
+only, the headline drops to 44 px (it now sets on two lines rather than three)
+and the intro to 16 px. That left 100 px to spare on the iPhone SE and 162 px
+on the small Android.
+
+It also exposed a bug in the first version: the rule meant to tighten the gap
+under the intro never applied, because a later rule in the stylesheet set the
+same margin and won on source order. The short-phone rules now sit at the end of
+the stylesheet, with a comment saying why.
