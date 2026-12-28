@@ -85,7 +85,10 @@ def route_all(route):
     if "mygene.info" in url:
         q = route.request.url.split("q=")[1].split("&")[0]
         q = __import__("urllib.parse", fromlist=["unquote"]).unquote_plus(q)
-        if "CD20" in q:
+        if q.startswith("symbol:") and q.endswith("*"):
+            body = (fixture("mygene_brca_prefix.json") if "BRCA" in q.upper()
+                    else fixture("mygene_empty.json"))
+        elif "CD20" in q:
             body = fixture("mygene_cd20.json")
         elif "TP53" in q:
             body = fixture("mygene_tp53.json")
@@ -472,6 +475,25 @@ def main():
             check("and those alternatives are still offered as chips",
                   page.eval_on_selector_all("#galts button", "e=>e.length"),
                   lambda n: n > 0)
+
+            print("\nhalf a gene name")
+            # Nobody who types BRCA means nothing; they mean BRCA1 or BRCA2.
+            # A prefix search also returns the family's debris - antisense
+            # transcripts, pseudogenes - so the ranking matters as much as
+            # the suggestion.
+            gene_page(page, base, "BRCA", wait=7000)
+            st = page.inner_text("#status")
+            check("a half-typed symbol is recognised as such",
+                  "No gene is called" in st and "Did you mean" in st, True)
+            near = page.eval_on_selector_all(
+                "#galts button", "e=>e.map(x=>x.textContent.trim())")
+            check("the real genes are offered first",
+                  near[:2], ["BRCA1", "BRCA2"])
+            check("pseudogenes and antisense transcripts rank below them",
+                  [n for n in near[:2] if "P1" in n or "-OT" in n], [])
+            page.eval_on_selector("#galts button", "e=>e.click()")
+            page.wait_for_timeout(6000)
+            check("choosing one looks it up", page.inner_text("#sym"), "BRCA1")
 
             print("\nthe home page's own claim")
             # The hero promises links to a number of databases. That number was
