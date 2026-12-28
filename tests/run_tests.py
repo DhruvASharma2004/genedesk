@@ -449,6 +449,9 @@ def main():
             check("and offers the other match by name",
                   sorted(others), ["MS4A1"] if page.inner_text("#sym") == "KRT20"
                   else ["KRT20"])
+            check("the duplicate 'Did you mean' chip is not shown as well",
+                  page.eval_on_selector_all("#galts button",
+                                            "e=>e.map(x=>x.textContent.trim())"), [])
             page.eval_on_selector("#ambig button", "e=>e.click()")
             page.wait_for_timeout(5000)
             check("choosing the other match actually goes there",
@@ -458,6 +461,17 @@ def main():
             gene_page(page, base, "TP53", wait=7000)
             check("a single clear match raises no ambiguity notice",
                   page.is_visible("#ambig"), False)
+
+            # Nor may a term where nothing matched exactly. Five genes come
+            # back for "insulin" and none is called insulin, so they tie only
+            # on a heuristic; saying five match equally well would be alarming
+            # and wrong when INS is plainly the answer.
+            gene_page(page, base, "insulin", wait=7000)
+            check("a heuristic ranking is not announced as a tie",
+                  page.is_visible("#ambig"), False)
+            check("and those alternatives are still offered as chips",
+                  page.eval_on_selector_all("#galts button", "e=>e.length"),
+                  lambda n: n > 0)
 
             print("\nthe home page's own claim")
             # The hero promises links to a number of databases. That number was

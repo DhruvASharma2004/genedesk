@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-B53mYkSnjV7kV2Yel+Ht6nKeXLMgWHRPHzMTdkjW5SI=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5IX5Xgx/rVD47bE19oQUlYSyn6NQyx4rHqcWnj+Dcd4=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -33,11 +33,15 @@
 @font-face{font-family:'Geist Mono';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/geist-mono-500.woff2) format('woff2')}
 @font-face{font-family:'Instrument Serif';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/instrument-serif-400.woff2) format('woff2')}
 @font-face{font-family:'Instrument Serif';font-style:italic;font-weight:400;font-display:swap;src:url(fonts/instrument-serif-400-italic.woff2) format('woff2')}
-.ambig{border:1px solid #e8d4ae;background:#fdf6e9;border-radius:8px;padding:12px 14px;
-  margin:0 0 14px;font-size:14.5px;color:#6d4a10}
+.ambig{border:1px solid rgba(240,196,106,.35);background:rgba(240,196,106,.08);
+  border-left:2px solid #F0C46A;border-radius:8px;padding:12px 15px;margin:0 0 16px;
+  font-size:14.5px;line-height:1.55;color:#E7D9BC}
 .ambig p{margin:0}
-.ambig button{font:inherit;font-weight:650;color:#6d4a10;background:none;border:0;
-  border-bottom:1px solid currentColor;padding:0;cursor:pointer}
+.ambig b{color:#F5E6C8;font-weight:500}
+.ambig button{font:inherit;font-size:inherit;font-weight:500;letter-spacing:0;
+  text-transform:none;color:#F0C46A;background:none;border:0;
+  border-bottom:1px solid rgba(240,196,106,.5);padding:0;cursor:pointer;min-height:0}
+.ambig button:hover{border-bottom-color:#F0C46A}
 </style>
 <style>
 *{box-sizing:border-box}html{background:#020308;scroll-behavior:smooth}
@@ -498,6 +502,12 @@ function tiedHits(hits,term){
   const T=term.replace(/\s+/g,'').toUpperCase();
   if(!hits.length) return [];
   const top=Math.min(...hits.map(h=>hitScore(h,T)));
+  // Only an exact symbol (0) or exact alias (1) match is a real tie. Anything
+  // above that means nothing matched exactly and the order is a heuristic:
+  // five genes come back for "insulin" and none of them is called insulin, so
+  // announcing that five match equally well would be alarming and wrong when
+  // INS is plainly the answer. Those keep the quieter 'Did you mean' chips.
+  if(top>1) return [];
   const seen=new Set();
   return hits.filter(h=>hitScore(h,T)===top&&h.symbol&&!seen.has(h.symbol)&&seen.add(h.symbol));
 }
@@ -530,8 +540,12 @@ async function lookup(term){
     if(!hits.length) return noGene(term);
     const g=bestHit(hits,term);
     render(g);
-    otherMatches(hits.filter(h=>h!==g&&h.symbol),term);
-    ambiguity(tiedHits(hits,term),g,term);
+    const tied=tiedHits(hits,term);
+    ambiguity(tied,g,term);
+    // Whatever the ambiguity notice already names does not need repeating as
+    // a chip underneath; three statements of one fact is noise, not care.
+    const named=new Set(tied.length>1?tied.map(h=>h.symbol):[]);
+    otherMatches(hits.filter(h=>h!==g&&h.symbol&&!named.has(h.symbol)),term);
     const sp=g.uniprot?.['Swiss-Prot']; const u=arr(sp)[0]; links(g,u);
     if(u) loadProtein(u); else {done($('func'));$('func').textContent='No reviewed protein entry. This gene may not make a protein.';list($('loc'),[],'Not applicable');list($('dis'),[],'None listed in UniProt')}
     status(g.symbol.toUpperCase()!==term.replace(/\s+/g,'').toUpperCase()?`Showing ${g.symbol} (matched "${term}").`:'');
@@ -548,8 +562,11 @@ function ambiguity(tied,chosen,term){
   box.hidden=false;
   const p=document.createElement('p');
   p.appendChild(document.createTextNode(
-    tied.length+' genes match \u201c'+term+'\u201d equally well, so this may not be the one you meant. Showing '+
-    chosen.symbol+' \u2014 '+(chosen.name||'')+'. The others: '));
+    tied.length+' genes match \u201c'+term+'\u201d equally well, so this may not be the one you meant. Showing '));
+  const strong=document.createElement('b');
+  strong.textContent=chosen.symbol+(chosen.name?', '+chosen.name:'');
+  p.appendChild(strong);
+  p.appendChild(document.createTextNode('. The others: '));
   others.slice(0,4).forEach((h,i)=>{
     if(i) p.appendChild(document.createTextNode(', '));
     const b=document.createElement('button'); b.type='button'; b.textContent=h.symbol;
