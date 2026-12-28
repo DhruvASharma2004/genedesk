@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yLjlu8EaRixU7FbpRQtUlAGIfZV0A2/J3XhIvxJnGq4=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C8ZiYVLh2OccrE/QKjeUhKHWfUXp9com5H7RJodQlbc=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -594,7 +594,29 @@ function otherMatches(rest,term){
 // No gene by that name: before giving up, see whether they typed a disease.
 // Telling someone to go and find a toggle is a worse answer than showing them
 // what they were looking for.
+function showNear(term,near){
+  status('No gene is called "'+term+'" exactly. Did you mean one of these?');
+  const box=$('galts'); box.innerHTML='';
+  box.appendChild(document.createTextNode('Did you mean:'));
+  near.forEach(h=>{
+    const b=document.createElement('button'); b.type='button';
+    b.textContent=h.symbol; b.title=h.name||'';
+    b.addEventListener('click',()=>{lookup(h.symbol);scrollTo(0,0)});
+    box.appendChild(b);
+  });
+  $('out').classList.remove('hidden');
+  $('ambig').hidden=true;
+  ['sym','name','tags','func','summary','go','loc','gtex','cvar','dis','links']
+    .forEach(id=>{const e=$(id); if(e) e.innerHTML='';});
+}
+
 async function noGene(term){
+  if(!/\s/.test(term.trim())){
+    try{
+      const near=await prefixMatches(term);
+      if(near.some(h=>h.type_of_gene==='protein-coding')){ showNear(term,near); return; }
+    }catch(e){}
+  }
   status('No human gene called "'+term+'". Checking whether it is a disease…');
   try{
     const hits=await diseaseLookup(term);
@@ -608,22 +630,7 @@ async function noGene(term){
   // candidates rather than guessing between them.
   try{
     const near=await prefixMatches(term);
-    if(near.length){
-      status('No gene is called "'+term+'" exactly. Did you mean one of these?');
-      const box=$('galts'); box.innerHTML='';
-      box.appendChild(document.createTextNode('Did you mean:'));
-      near.forEach(h=>{
-        const b=document.createElement('button'); b.type='button';
-        b.textContent=h.symbol; b.title=h.name||'';
-        b.addEventListener('click',()=>{lookup(h.symbol);scrollTo(0,0)});
-        box.appendChild(b);
-      });
-      $('out').classList.remove('hidden');
-      $('ambig').hidden=true;
-      ['sym','name','tags','func','summary','go','loc','gtex','cvar','dis','links']
-        .forEach(id=>{const e=$(id); if(e) e.innerHTML='';});
-      return;
-    }
+    if(near.length){ showNear(term,near); return; }
   }catch(e){}
   status('Nothing found for "'+term+'". Check the spelling, or try the official gene symbol (e.g. TP53) or a disease name (e.g. cystic fibrosis).',true);
 }

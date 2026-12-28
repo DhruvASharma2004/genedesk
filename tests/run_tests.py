@@ -494,6 +494,15 @@ def main():
             page.eval_on_selector("#galts button", "e=>e.click()")
             page.wait_for_timeout(6000)
             check("choosing one looks it up", page.inner_text("#sym"), "BRCA1")
+            check("and it is not mistaken for a disease",
+                  page.is_visible("#dout"), False)
+
+            # A single-word disease must still reach the disease lookup: the
+            # gene-fragment shortcut only fires on a protein-coding prefix hit.
+            gene_page(page, base, "diabetes", wait=7000)
+            check("a one-word disease still resolves as a disease",
+                  page.is_visible("#dout") or "disease" in page.inner_text("#status"),
+                  True)
 
             print("\nthe home page's own claim")
             # The hero promises links to a number of databases. That number was
