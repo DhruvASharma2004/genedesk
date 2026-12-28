@@ -452,6 +452,8 @@ def main():
             check("and offers the other match by name",
                   sorted(others), ["MS4A1"] if page.inner_text("#sym") == "KRT20"
                   else ["KRT20"])
+            check("the status line does not repeat the notice",
+                  "matched" in page.inner_text("#status"), False)
             check("the duplicate 'Did you mean' chip is not shown as well",
                   page.eval_on_selector_all("#galts button",
                                             "e=>e.map(x=>x.textContent.trim())"), [])
@@ -464,6 +466,12 @@ def main():
             gene_page(page, base, "TP53", wait=7000)
             check("a single clear match raises no ambiguity notice",
                   page.is_visible("#ambig"), False)
+
+            # Without the notice, the short "matched" line is the only thing
+            # explaining why a different symbol came back, so it must stay.
+            gene_page(page, base, "insulin", wait=7000)
+            check("a renamed match still says what it matched",
+                  "matched" in page.inner_text("#status"), True)
 
             # Nor may a term where nothing matched exactly. Five genes come
             # back for "insulin" and none is called insulin, so they tie only

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hkwkTJeLapZ2V4v9ZPQM6SItLaL8CEzn5cej0rC5ezI=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UKU7aJvc/KBm5oJXtJybp2tTQ2Ex1MadFNp3GhovQG8=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -548,7 +548,11 @@ async function lookup(term){
     otherMatches(hits.filter(h=>h!==g&&h.symbol&&!named.has(h.symbol)),term);
     const sp=g.uniprot?.['Swiss-Prot']; const u=arr(sp)[0]; links(g,u);
     if(u) loadProtein(u); else {done($('func'));$('func').textContent='No reviewed protein entry. This gene may not make a protein.';list($('loc'),[],'Not applicable');list($('dis'),[],'None listed in UniProt')}
-    status(g.symbol.toUpperCase()!==term.replace(/\s+/g,'').toUpperCase()?`Showing ${g.symbol} (matched "${term}").`:'');
+    // The ambiguity notice already says which gene is being shown and why, at
+    // more length; printing a short version of the same sentence directly
+    // above it just says the thing twice.
+    const spelt=g.symbol.toUpperCase()!==term.replace(/\s+/g,'').toUpperCase();
+    status(spelt&&!$('ambig').hidden?'':spelt?`Showing ${g.symbol} (matched "${term}").`:'');
     if(!$('status').textContent) $('status').classList.add('hidden');
     $('out').classList.remove('hidden');
   }catch(e){status('Could not reach the databases ('+e.message+'). Check your internet connection and try again.',true)}
