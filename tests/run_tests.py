@@ -129,6 +129,8 @@ def route_all(route):
                            else "ot_search_empty.json")
         elif "drugAndClinicalCandidates" in post:
             body = fixture("ot_drugs.json")
+        elif "MONDO_0006777" in post:
+            body = fixture("ot_disease_empty.json")
         else:
             body = fixture("ot_disease.json")
 
@@ -510,6 +512,34 @@ def main():
                   page.inner_text("#funch"), "What its protein does")
             check("and keeps the protein wording on the location card",
                   "the protein works in" in page.inner_text("#locw"), True)
+
+            print("\na disease with nothing in it")
+            # Hairy tongue has no linked genes, no phenotypes and no more
+            # specific forms. Every section on the page takes its empty
+            # branch, and nothing in the suite had ever rendered one.
+            page.goto(f"{base}/?e=1#disease=MONDO_0006777")
+            page.wait_for_timeout(7000)
+            check("the disease still renders", page.inner_text("#dname"),
+                  "hairy tongue")
+            dc = page.inner_text("#dcount")
+            check("no linked genes reads as a sentence, not a counter",
+                  "top 0 of 0" in dc.lower(), False)
+            # CSS uppercases this line, so compare case-insensitively.
+            check("and says plainly that nothing is linked",
+                  "no gene has been linked" in dc.lower(), True)
+            check("absent phenotypes are explained",
+                  "None recorded" in page.inner_text("#dphen"), True)
+            check("so is the absence of more specific forms",
+                  "most specific term" in page.inner_text("#dkids"), True)
+            check("the page raises no error on an empty disease",
+                  [e for e in errors if "Failed to load resource" not in e], [])
+
+            # A disease whose whole list fits should not say "top N of N".
+            page.goto(f"{base}/?e=2#disease=MONDO_0014535")
+            page.wait_for_timeout(6000)
+            full = page.inner_text("#dcount")
+            check("a complete list is not described as a top slice",
+                  bool(re.search(r"top (\d+) of \1\b", full)), False)
 
             print("\ndisease page links")
             # Five of the six links here used to be name searches. Open Targets

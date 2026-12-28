@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XnM8SsbLtHLauqdKjxseXd545xwA6+EB119M1q39l74=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ifBo7uAGioGW3siwcNHkB+71LX6+AZgC39PclHx+s8o=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -950,7 +950,15 @@ async function diseaseShow(id,alts=[]){
     db.hidden=false; db.disabled=false; db.textContent='Show the drugs tested';
     db.onclick=()=>loadDrugs(x.id,db);
 
-    $('dcount').textContent=`Showing the top ${rows.length} of ${(x.associatedTargets?.count||0).toLocaleString()} genes with any evidence. Source: Open Targets Platform`;
+        // "Showing the top 0 of 0 genes" is what a counter says, not what a
+    // person says. A condition with nothing linked to it should read as a
+    // sentence, and so should one whose whole list fits on the page.
+    const nGenes=x.associatedTargets?.count||0;
+    $('dcount').textContent = nGenes===0
+      ? 'No gene has been linked to this condition in Open Targets\u2019 records.'
+      : rows.length>=nGenes
+        ? `All ${nGenes.toLocaleString()} ${nGenes===1?'gene':'genes'} with any evidence. Source: Open Targets Platform`
+        : `Showing the top ${rows.length} of ${nGenes.toLocaleString()} genes with any evidence. Source: Open Targets Platform`;
     const n=encodeURIComponent(x.name);
     // Open Targets carries this disease's ids in other databases, so where one
     // exists the link can go to the record itself rather than to a search box
