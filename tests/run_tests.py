@@ -477,6 +477,21 @@ def main():
             check("every outbound link is an absolute https URL",
                   [n for n, h in hrefs.items() if not h.startswith("https://")], [])
 
+            # The privacy line and the cache have to agree. Adding the cache
+            # made "every lookup goes straight to the public databases" false
+            # and nothing caught it, so the claim is now tied to the behaviour:
+            # the checks above prove a repeat lookup is served from memory, and
+            # this proves the page says so rather than promising otherwise.
+            page.goto(f"{base}/?privacy=1")
+            page.wait_for_timeout(1200)
+            promise = " ".join(page.inner_text("body").split())
+            check("the page does not claim every lookup reaches the databases",
+                  "every lookup goes straight" in promise, False)
+            check("and it says results are held in memory for the session",
+                  "held in memory" in promise, True)
+            check("while still promising nothing is saved",
+                  "Nothing is saved" in promise, True)
+
             print("\nthird parties")
             # The page used to pull webfonts from Google, so every visitor's
             # browser announced itself there before a gene was looked up. The
