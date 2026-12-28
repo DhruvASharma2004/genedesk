@@ -476,6 +476,31 @@ def main():
                   page.eval_on_selector_all("#galts button", "e=>e.length"),
                   lambda n: n > 0)
 
+            print("\ndisease page links")
+            # Five of the six links here used to be name searches. Open Targets
+            # carries this disease's ids in other databases, so where one
+            # exists the link can go to the record rather than to a search box.
+            # Each pattern below was opened in a browser against cystic
+            # fibrosis before being added.
+            page.goto(f"{base}/?dl=1#disease=MONDO_0014535")
+            page.wait_for_timeout(6000)
+            dl = dict(page.eval_on_selector_all(
+                "#dlinks a",
+                "e=>e.map(x=>[x.querySelector('b').textContent"
+                ".replace(' \u2197','').trim(), x.href])"))
+            check("the disease page offers more than the gene-list source",
+                  len(dl), lambda n: n >= 8)
+            check("OMIM goes to the entry, not a search box",
+                  "omim.org/entry/" in dl.get("OMIM", ""), True)
+            check("MedGen is keyed on the id Open Targets gave",
+                  "ncbi.nlm.nih.gov/medgen/" in dl.get("MedGen", ""), True)
+            check("plain-language patient information is offered",
+                  "medlineplus" in dl.get("MedlinePlus", ""), True)
+            check("Orphanet is absent when this disease has no Orphanet id",
+                  "Orphanet" in dl, False)
+            check("every disease link is an absolute https URL",
+                  [k for k, v in dl.items() if not v.startswith("https://")], [])
+
             print("\nhalf a gene name")
             # Nobody who types BRCA means nothing; they mean BRCA1 or BRCA2.
             # A prefix search also returns the family's debris - antisense

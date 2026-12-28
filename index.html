@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C8ZiYVLh2OccrE/QKjeUhKHWfUXp9com5H7RJodQlbc=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hkwkTJeLapZ2V4v9ZPQM6SItLaL8CEzn5cej0rC5ezI=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -858,7 +858,7 @@ async function diseaseSearch(term){
 async function diseaseShow(id,alts=[]){
   setMode('disease'); status('Loading disease…'); $('out').classList.add('hidden');
   try{
-    const d=await ot(`query($id:String!){disease(efoId:$id){id name description synonyms{relation terms} children{id name} phenotypes(page:{index:0,size:12}){count rows{phenotypeHPO{name description}}} associatedTargets(page:{index:0,size:15}){count rows{score target{approvedSymbol approvedName}}}}}`,{id});
+    const d=await ot(`query($id:String!){disease(efoId:$id){id name description dbXRefs synonyms{relation terms} children{id name} phenotypes(page:{index:0,size:12}){count rows{phenotypeHPO{name description}}} associatedTargets(page:{index:0,size:15}){count rows{score target{approvedSymbol approvedName}}}}}`,{id});
     const x=d.disease; if(!x){status('That disease could not be loaded.',true);return}
     $('q').value=x.name; setHash('disease='+x.id);
     $('dname').textContent=x.name;
@@ -928,14 +928,28 @@ async function diseaseShow(id,alts=[]){
 
     $('dcount').textContent=`Showing the top ${rows.length} of ${(x.associatedTargets?.count||0).toLocaleString()} genes with any evidence. Source: Open Targets Platform`;
     const n=encodeURIComponent(x.name);
+    // Open Targets carries this disease's ids in other databases, so where one
+    // exists the link can go to the record itself rather than to a search box
+    // that may or may not land on the right thing.
+    const ref={};
+    arr(x.dbXRefs).forEach(r=>{
+      const i=String(r).indexOf(':'); if(i<1) return;
+      const k=String(r).slice(0,i).toUpperCase();
+      if(!(k in ref)) ref[k]=String(r).slice(i+1);
+    });
     const L=[
       ['Open Targets',`https://platform.opentargets.org/disease/${x.id}/associations`,'The full ranked list of linked genes, with the evidence behind each.'],
+      ['MedlinePlus',`https://vsearch.nlm.nih.gov/vivisimo/cgi-bin/query-meta?v%3Aproject=medlineplus&query=${n}`,'Plain-language information written for patients and families.'],
+      ref.MEDGEN&&['MedGen',`https://www.ncbi.nlm.nih.gov/medgen/${ref.MEDGEN}`,'NCBI\u2019s overview of the condition, its genes and its tests.'],
       ['ClinVar',`https://www.ncbi.nlm.nih.gov/clinvar/?term=${n}`,'Genetic variants reported in patients with this condition.'],
-      ['OMIM',`https://omim.org/search?search=${n}`,'Expert summaries of the inherited forms of this condition.'],
+      ref.OMIM
+        ? ['OMIM',`https://www.omim.org/entry/${ref.OMIM}`,'The expert summary of the inherited form of this condition.']
+        : ['OMIM',`https://omim.org/search?search=${n}`,'Expert summaries of the inherited forms of this condition.'],
+      ref.ORPHANET&&['Orphanet',`https://www.orpha.net/en/disease/detail/${ref.ORPHANET}`,'The reference record for this condition as a rare disease.'],
       ['GWAS Catalog',`https://www.ebi.ac.uk/gwas/search?query=${n}`,'Large population studies linking common DNA variants to this disease.'],
       ['ClinicalTrials.gov',`https://clinicaltrials.gov/search?cond=${n}`,'Clinical trials currently testing treatments for this condition.'],
       ['PubMed',`https://pubmed.ncbi.nlm.nih.gov/?term=${n}`,'Research papers about this disease.']
-    ];
+    ].filter(Boolean);
     $('dlinks').innerHTML=L.map(([t,h,dd])=>`<a href="${esc(h)}" target="_blank" rel="noopener"><b>${esc(t)} ↗</b><span>${esc(dd)}</span></a>`).join('');
     $('status').classList.add('hidden'); $('dout').classList.remove('hidden');
   }catch(e){status('Could not load this disease ('+e.message+').',true)}
