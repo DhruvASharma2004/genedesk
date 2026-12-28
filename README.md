@@ -36,13 +36,14 @@ pip install playwright && python -m playwright install chromium
 python3 tests/run_tests.py
 ```
 
-85 behaviour checks covering search, the disease fallback, ClinVar counts,
+92 behaviour checks covering search, the disease fallback, ClinVar counts,
 the drug list, history, the glossary, loading states, caching, keyboard reach
 mobile layout, and the home page's own claim about how many databases it links to. Every external API is mocked from `tests/fixtures`, so the
 suite is offline and deterministic — it tests this site's logic, not whether
 NCBI is up. They run on every push.
 
-Among them, eleven checks break each database in turn and assert that the page
+Among them, seven checks cover the case where more than one gene matches a
+search equally well, and eleven break each database in turn and assert that the page
 says so: that a failed ClinVar call explains NCBI's rate limit rather than
 blaming the reader, that a missing Human Protein Atlas page is distinguished
 from an unreachable one, that no card is left spinning, and that a failure

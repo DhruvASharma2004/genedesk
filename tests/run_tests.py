@@ -85,7 +85,9 @@ def route_all(route):
     if "mygene.info" in url:
         q = route.request.url.split("q=")[1].split("&")[0]
         q = __import__("urllib.parse", fromlist=["unquote"]).unquote_plus(q)
-        if "TP53" in q:
+        if "CD20" in q:
+            body = fixture("mygene_cd20.json")
+        elif "TP53" in q:
             body = fixture("mygene_tp53.json")
         elif "BRCA1" in q:
             body = fixture("mygene_brca1.json")
@@ -425,6 +427,37 @@ def main():
             errs = [e for e in errors if "Failed to load resource" not in e]
             del errors[:]
             errors.extend(errs)
+
+            print("\nwhen more than one gene matches")
+            # Both KRT20 and MS4A1 list CD20 as an alias, so nothing in the
+            # data says which was meant and whichever the database returns
+            # first would otherwise be presented as the answer. Someone after
+            # the B-cell marker should not be shown keratin 20 with MS4A1
+            # demoted to a chip underneath.
+            gene_page(page, base, "CD20", wait=7000)
+            check("an equal match is called out, not quietly resolved",
+                  page.is_visible("#ambig"), True)
+            amb = " ".join(page.inner_text("#ambig").split())
+            check("the notice says how many genes matched",
+                  "2 genes match" in amb, True)
+            check("it admits this may not be the gene that was meant",
+                  "may not be the one you meant" in amb, True)
+            check("it names the gene being shown",
+                  page.inner_text("#sym") in amb, True)
+            others = page.eval_on_selector_all(
+                "#ambig button", "e=>e.map(x=>x.textContent.trim())")
+            check("and offers the other match by name",
+                  sorted(others), ["MS4A1"] if page.inner_text("#sym") == "KRT20"
+                  else ["KRT20"])
+            page.eval_on_selector("#ambig button", "e=>e.click()")
+            page.wait_for_timeout(5000)
+            check("choosing the other match actually goes there",
+                  page.inner_text("#sym"), lambda s: s in ("MS4A1", "KRT20"))
+
+            # An unambiguous term must not raise the notice.
+            gene_page(page, base, "TP53", wait=7000)
+            check("a single clear match raises no ambiguity notice",
+                  page.is_visible("#ambig"), False)
 
             print("\nthe home page's own claim")
             # The hero promises links to a number of databases. That number was
