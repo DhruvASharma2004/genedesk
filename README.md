@@ -36,7 +36,7 @@ pip install playwright && python -m playwright install chromium
 python3 tests/run_tests.py
 ```
 
-78 behaviour checks covering search, the disease fallback, ClinVar counts,
+82 behaviour checks covering search, the disease fallback, ClinVar counts,
 the drug list, history, the glossary, loading states, caching, keyboard reach
 mobile layout, and the home page's own claim about how many databases it links to. Every external API is mocked from `tests/fixtures`, so the
 suite is offline and deterministic — it tests this site's logic, not whether
@@ -62,6 +62,12 @@ Found something missing, wrong or confusing? [Open an issue](https://github.com/
 - [Human Protein Atlas](https://www.proteinatlas.org) (tissue, cell type and blood expression)
 - [Human Phenotype Ontology](https://hpo.jax.org) via Open Targets (recorded features of a condition)
 - [ClinVar](https://www.ncbi.nlm.nih.gov/clinvar/) via NCBI E-utilities (counts of reported variants by what labs concluded)
+
+Each gene page also links straight to that gene's page on up to fifteen
+databases, including gnomAD (population variant frequencies), Reactome
+(pathways) and IntAct (measured protein interactions). Each URL pattern was
+checked in a browser against a real gene before being added, and a test pins
+the patterns so a later edit cannot quietly point them somewhere that 404s.
 
 GeneDesk stores no data and uses only public databases. It is not medical advice.
 

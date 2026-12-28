@@ -452,12 +452,30 @@ def main():
                 "#links a b",
                 "e=>e.map(x=>x.textContent.replace(' \u2197','').trim())")
             check("the gene page links out to every database it can",
-                  len(offered), 12)
+                  len(offered), 15)
             check("and the home page does not promise more than that",
                   claimed, lambda c: 0 < c <= len(offered))
             check("the databases it names by name are actually among them",
                   [n for n in named
                    if not any(n.split()[0] in o for o in offered)], [])
+
+            # These three were added after checking each URL pattern resolved
+            # to the right page in a real browser. Pin the patterns so a later
+            # edit cannot quietly point them somewhere that 404s.
+            hrefs = dict(page.eval_on_selector_all(
+                "#links a",
+                "e=>e.map(x=>[x.querySelector('b').textContent"
+                ".replace(' \u2197','').trim(), x.href])"))
+            for name, must in (
+                    ("gnomAD", ["gnomad.broadinstitute.org/gene/ENSG", "dataset="]),
+                    ("Reactome", ["reactome.org/content/query?q=P04637",
+                                  "species=Homo"]),
+                    ("IntAct", ["ebi.ac.uk/intact/search?query=P04637"])):
+                href = hrefs.get(name, "")
+                check(f"the {name} link points where it was verified to",
+                      [p for p in must if p not in href], [])
+            check("every outbound link is an absolute https URL",
+                  [n for n, h in hrefs.items() if not h.startswith("https://")], [])
 
             print("\nthird parties")
             # The page used to pull webfonts from Google, so every visitor's

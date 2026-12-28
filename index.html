@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LozNy+O46zyV5NbLoduLRtLEcwjLCmLTq065tpLjiFo=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6bOSBCKHsOvn4NgGuBSa0bH3i8TK1ItPD2xwl2vljOs=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -193,7 +193,7 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
   <div class="wrap"><div class="copy">
     <p class="kick">Planet 01 · Open gene and disease lookup</p>
     <h1 id="h">Any human gene, <em>in plain language.</em></h1>
-    <p class="lede">Live data from NCBI, Ensembl, UniProt and Open Targets, explained simply, with the exact page on UCSC, GenBank, GTEx and up to nine more databases.</p>
+    <p class="lede">Live data from NCBI, Ensembl, UniProt and Open Targets, explained simply, with the exact page on UCSC, GenBank, GTEx and up to twelve more databases.</p>
     <div class="mode" role="group" aria-label="Search type"><button type="button" id="mGene" aria-pressed="true">Search a gene</button><button type="button" id="mDis" aria-pressed="false">Search a disease</button></div>
     <form id="f"><label for="q" class="hidden">Search</label>
     <input id="q" type="search" placeholder="e.g. TP53, BRCA1, CFTR, APOE" autocomplete="off" spellcheck="false">
@@ -424,9 +424,12 @@ function links(g,u){
     ens&&['Ensembl',`https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=${ens}`,'Transcripts, variants and comparisons with other species.'],
     u&&['UniProt',`https://www.uniprot.org/uniprotkb/${u}/entry`,'Everything about the protein: function, structure, modifications.'],
     u&&['AlphaFold',`https://alphafold.ebi.ac.uk/entry/${u}`,'A predicted 3D structure of the protein.'],
+    u&&['Reactome',`https://reactome.org/content/query?q=${u}&species=Homo+sapiens`,'The biological pathways and reactions this protein takes part in.'],
+    u&&['IntAct',`https://www.ebi.ac.uk/intact/search?query=${u}`,'Which other proteins this one has been shown to bind, and how that was measured.'],
     ['GTEx Portal',`https://gtexportal.org/home/gene/${s}`,'Which human tissues use this gene the most.'],
     ens&&['Human Protein Atlas',`https://www.proteinatlas.org/${ens}`,'Where the protein shows up in tissues, cells and cancers.'],
     ['ClinVar',`https://www.ncbi.nlm.nih.gov/clinvar/?term=${s}%5Bgene%5D`,'Known variants in this gene and whether they cause disease.'],
+    ens&&['gnomAD',`https://gnomad.broadinstitute.org/gene/${ens}?dataset=gnomad_r4`,'How often each variant in this gene turns up in the general population.'],
     g.MIM&&['OMIM',`https://omim.org/entry/${g.MIM}`,'Expert-written summaries of genetic disorders linked to this gene.'],
     ['GeneCards',`https://www.genecards.org/cgi-bin/carddisp.pl?gene=${s}`,'A one-page digest combining many databases.'],
     ['PubMed',`https://pubmed.ncbi.nlm.nih.gov/?term=${s}`,'Research papers that mention this gene.']
