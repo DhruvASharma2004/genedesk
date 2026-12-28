@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UKU7aJvc/KBm5oJXtJybp2tTQ2Ex1MadFNp3GhovQG8=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XnM8SsbLtHLauqdKjxseXd545xwA6+EB119M1q39l74=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -222,8 +222,8 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
     </div>
     <div class="grid">
       <div class="card"><h3>What this gene does</h3><p class="why">The official summary curated by NCBI's RefSeq team.</p><p id="summary"></p><div class="src">Source: NCBI Gene</div></div>
-      <div class="card"><h3>What its protein does</h3><p class="why">Most genes are instructions for building a protein. This is what that protein does in the cell.</p><p id="func"></p><div class="src">Source: UniProt</div></div>
-      <div class="card"><h3>Where in the cell</h3><p class="why">Which part of the cell the protein works in.</p><ul id="loc"></ul><div class="src">Source: UniProt</div></div>
+      <div class="card"><h3 id="funch">What its protein does</h3><p class="why" id="funcw">Most genes are instructions for building a protein. This is what that protein does in the cell.</p><p id="func"></p><div class="src">Source: UniProt</div></div>
+      <div class="card"><h3 id="loch">Where in the cell</h3><p class="why" id="locw">Which part of the cell the protein works in.</p><ul id="loc"></ul><div class="src">Source: UniProt</div></div>
       <div class="card"><h3>Where in the body</h3><p class="why">Whether this gene is switched on everywhere or mainly in one place, measured across human tissues, single cells and blood cells.</p><div id="gtex"></div><div class="src">Source: Human Protein Atlas</div></div>
       <div class="card"><h3>Variants reported in this gene</h3><p class="why">How many DNA changes in this gene labs have submitted to ClinVar, and what they concluded about each. These are records, not how common the changes are in people: a variant with one report counts the same as one with fifty, a variant can appear in two rows when labs disagree, and almost everyone carries none of the disease-causing ones. It says nothing about any individual.</p><div id="cvar">Counting…</div><div class="src" id="cvarsrc"></div></div>
       <div class="card"><h3>Linked diseases</h3><p class="why">Conditions where changes (mutations) in this gene are known to play a role. Tap one to see the genes linked to it.</p><ul id="dis"></ul><div class="src">Source: UniProt</div></div>
@@ -547,7 +547,27 @@ async function lookup(term){
     const named=new Set(tied.length>1?tied.map(h=>h.symbol):[]);
     otherMatches(hits.filter(h=>h!==g&&h.symbol&&!named.has(h.symbol)),term);
     const sp=g.uniprot?.['Swiss-Prot']; const u=arr(sp)[0]; links(g,u);
-    if(u) loadProtein(u); else {done($('func'));$('func').textContent='No reviewed protein entry. This gene may not make a protein.';list($('loc'),[],'Not applicable');list($('dis'),[],'None listed in UniProt')}
+    // Do not head a card "What its protein does" for a gene the page has just
+    // labelled as making RNA and not protein. A reader told both things on one
+    // screen is left working out which one is true.
+    const coding=g.type_of_gene==='protein-coding';
+    $('funch').textContent=coding?'What its protein does':'Does it make a protein?';
+    $('funcw').textContent=coding
+      ?'Most genes are instructions for building a protein. This is what that protein does in the cell.'
+      :'Most genes are instructions for building a protein. Some are not.';
+    $('loch').textContent=coding?'Where in the cell':'Where in the cell it works';
+    $('locw').textContent=coding
+      ?'Which part of the cell the protein works in.'
+      :'Which part of the cell this gene\u2019s product works in.';
+    if(u) loadProtein(u);
+    else {
+      done($('func'));
+      $('func').textContent=coding
+        ?'No reviewed protein entry in UniProt for this gene yet.'
+        :'No. This gene makes RNA that does its job as RNA, rather than being translated into a protein.';
+      list($('loc'),[],coding?'Not recorded':'Not recorded for non-coding genes');
+      list($('dis'),[],'None listed in UniProt');
+    }
     // The ambiguity notice already says which gene is being shown and why, at
     // more length; printing a short version of the same sentence directly
     // above it just says the thing twice.

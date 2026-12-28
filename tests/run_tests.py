@@ -85,7 +85,9 @@ def route_all(route):
     if "mygene.info" in url:
         q = route.request.url.split("q=")[1].split("&")[0]
         q = __import__("urllib.parse", fromlist=["unquote"]).unquote_plus(q)
-        if q.startswith("symbol:") and q.endswith("*"):
+        if "MALAT1" in q:
+            body = fixture("mygene_malat1.json")
+        elif q.startswith("symbol:") and q.endswith("*"):
             body = (fixture("mygene_brca_prefix.json") if "BRCA" in q.upper()
                     else fixture("mygene_empty.json"))
         elif "CD20" in q:
@@ -483,6 +485,31 @@ def main():
             check("and those alternatives are still offered as chips",
                   page.eval_on_selector_all("#galts button", "e=>e.length"),
                   lambda n: n > 0)
+
+            print("\na gene that makes no protein")
+            # MALAT1 is a long non-coding RNA. The page labels it "makes RNA,
+            # not protein" and then used to head the next card "What its
+            # protein does", telling the reader both things on one screen.
+            gene_page(page, base, "MALAT1", wait=7000)
+            check("the gene is shown as non-coding",
+                  "NON-CODING" in page.inner_text("#tags").upper(), True)
+            check("the card does not assert a protein the page just denied",
+                  page.inner_text("#funch"), "Does it make a protein?")
+            check("and it answers the question plainly",
+                  "makes RNA" in page.inner_text("#func"), True)
+            check("the location card drops its protein wording too",
+                  "the protein works in" in page.inner_text("#locw"), False)
+            check("no protein-only database is linked for it",
+                  [n for n in page.eval_on_selector_all(
+                      "#links a b", "e=>e.map(x=>x.textContent)")
+                   if "Reactome" in n or "IntAct" in n or "AlphaFold" in n], [])
+
+            # A protein-coding gene must keep the original wording.
+            gene_page(page, base, "TP53", wait=7000)
+            check("a coding gene still says what its protein does",
+                  page.inner_text("#funch"), "What its protein does")
+            check("and keeps the protein wording on the location card",
+                  "the protein works in" in page.inner_text("#locw"), True)
 
             print("\ndisease page links")
             # Five of the six links here used to be name searches. Open Targets
