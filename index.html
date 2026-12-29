@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zJHRPc3elUR2/YTed4QlhcvTd94fq/brbUnfS8OPavY=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X7GxeyKmLM57I8N5wExvBHUOnN0jbWBPzGMxWeOWVFQ=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -445,7 +445,17 @@ function links(g,u){
   // the 37 mitochondrial genes linked to a chromosome that does not exist. The
   // location panel above already has its own MT branch; this did not.
   const ucscChr=c=>String(c)==='MT'?'M':c;
-  const ucscPos=pos&&`chr${ucscChr(pos.chr)}:${pos.start}-${pos.end}`;
+  // Only build the link for a sequence UCSC names as chr<something>. Ensembl
+  // reports alt haplotypes as HSCHR6_MHC_COX_CTG1 and the like; hg38 holds no
+  // such name, it calls the same contig chr6_GL000250v2_alt. Translating
+  // between the two needs the assembly report, and a guessed mapping would
+  // just be a confidently wrong link, so these genes get none.
+  //
+  // CHR is the same test the location panel uses, deliberately: the bug here
+  // was the panel saying "Location not available" while the link alongside it
+  // claimed to show the gene at a place that does not exist.
+  const placed=pos&&CHR[pos.chr];
+  const ucscPos=placed&&`chr${ucscChr(pos.chr)}:${pos.start}-${pos.end}`;
   const L=[
     ['NCBI Gene',ez?`https://www.ncbi.nlm.nih.gov/gene/${ez}`
        :`https://www.ncbi.nlm.nih.gov/gene/?term=${s}%5Bgene%5D+AND+human%5Borgn%5D`,

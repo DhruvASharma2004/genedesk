@@ -1,0 +1,1 @@
+{"took":2,"total":9,"max_score":7.9138966,"hits":[{"_id":"ENSG00000230238","_score":7.9138966,"ensembl":{"gene":"ENSG00000230238"},"genomic_pos":{"chr":"HSCHR6_MHC_COX_CTG1","end":1276896,"ensemblgene":"ENSG00000230238","start":1276015,"strand":1},"name":"major histocompatibility complex, class I, V (pseudogene)","symbol":"HLA-V"}]}

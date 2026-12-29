@@ -85,7 +85,9 @@ def route_all(route):
     if "mygene.info" in url:
         q = route.request.url.split("q=")[1].split("&")[0]
         q = __import__("urllib.parse", fromlist=["unquote"]).unquote_plus(q)
-        if "TRB" in q and "TPTEP1" not in q:
+        if "HLA-V" in q:
+            body = fixture("mygene_hlav.json")
+        elif "TRB" in q and "TPTEP1" not in q:
             body = fixture("mygene_trb.json")
         elif "SHOX" in q:
             body = fixture("mygene_shox.json")
@@ -565,6 +567,31 @@ def main():
             full = page.inner_text("#dcount")
             check("a complete list is not described as a top slice",
                   bool(re.search(r"top (\d+) of \1\b", full)), False)
+
+            print("\na gene that exists only on an alt haplotype")
+            # Ensembl places HLA-V on HSCHR6_MHC_COX_CTG1. hg38 has no sequence
+            # of that name; UCSC calls the same contig chr6_GL000250v2_alt.
+            gene_page(page, base, "HLA-V", wait=7000)
+            lab = page.inner_text("#chrlabel")
+            hrefs = page.locator("#links a").evaluate_all(
+                "els => els.map(e => e.href)")
+            ucsc = [h for h in hrefs if "genome.ucsc.edu" in h]
+            check("no link is built for a scaffold hg38 does not name",
+                  any("HSCHR" in h for h in ucsc), False)
+            # The point of the fix: these two can no longer disagree.
+            check("the panel and the links agree the gene is unplaced",
+                  (lab == "Location not available", ucsc == []),
+                  (True, True))
+            # Exact, not a floor: HLA-V has an Ensembl ID but no UniProt,
+            # OMIM or Entrez entry, so nine links should remain -- and its NCBI
+            # Gene link exercises the symbol-search fallback as well.
+            check("its other database links survive", len(hrefs), 9)
+            check("including the Ensembl-keyed ones",
+                  sorted({h.split("/")[2] for h in hrefs}),
+                  ["gnomad.broadinstitute.org", "gtexportal.org",
+                   "pubmed.ncbi.nlm.nih.gov", "www.ensembl.org",
+                   "www.genecards.org", "www.ncbi.nlm.nih.gov",
+                   "www.proteinatlas.org"])
 
             print("\na locus with no coordinates at all")
             # A V(D)J locus has no single span, so MyGene reports no
