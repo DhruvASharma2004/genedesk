@@ -579,6 +579,25 @@ def main():
                   "not recorded" in fn, True)
             check("the why-line does not claim it is non-coding either",
                   "not recorded" in page.inner_text("#funcw").lower(), True)
+            # MyGene gives no entrezgene for this one, so _id is the Ensembl
+            # ID. The page printed it as "NCBI ID ENSG...", repeated it as the
+            # Ensembl tag, and built a gene/ENSG... link that NCBI 404s.
+            tags = page.locator("#tags .tag").all_text_contents()
+            check("no Ensembl ID is labelled as an NCBI ID",
+                  any(t.startswith("NCBI ID ENSG") for t in tags), False)
+            # Not a set comparison: "NCBI ID ENSG..." and "ENSG..." are
+            # distinct strings carrying the same identifier twice.
+            ensg = next((t for t in tags if t.startswith("ENSG")), "")
+            check("and that ID is carried by only one tag",
+                  sum(1 for t in tags if ensg and ensg in t), 1)
+            hrefs = page.locator("#links a").evaluate_all(
+                "els => els.map(e => e.href)")
+            ncbi = [h for h in hrefs if "ncbi.nlm.nih.gov/gene/" in h]
+            check("the NCBI Gene link is not a dead /gene/ENSG... URL",
+                  any("/gene/ENSG" in h for h in ncbi), False)
+            check("it falls back to a symbol search instead",
+                  any("term=LINC00115" in h for h in ncbi), True)
+
             check("a gene with no NCBI summary explains the gap",
                   "no written summary" in page.inner_text("#summary").lower(),
                   True)

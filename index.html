@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Vd3QN9wHytOYsy8fuA8ThLSoyqrpfvnVqeP9FQzxsh0=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9P4GYOC2+273WckW8vHtX2lFq6oyR5hnIOFCi9hVQHs=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -431,11 +431,20 @@ function diseaseList(items){
 
 function list(el,items,empty){el.innerHTML=items.length?items.map(i=>'<li>'+esc(i)+'</li>').join(''):'<li>'+esc(empty)+'</li>'}
 
+// MyGene's _id is the Entrez ID only when the gene has one; for the rest it
+// falls back to the Ensembl ID. Calling that an "NCBI ID" mislabels it, and
+// ncbi.nlm.nih.gov/gene/ENSG... is a 404, so anything built from _id has to
+// check first. A symbol search redirects to the same record when NCBI has one.
+const entrezOf=g=>/^[0-9]+$/.test(String(g.entrezgene??g._id??'')) ? String(g.entrezgene??g._id) : '';
+
 function links(g,u){
   const s=encodeURIComponent(g.symbol), ens=arr(g.ensembl)[0]?.gene, pos=pickPos(g);
+  const ez=entrezOf(g);
   const ucscPos=pos?`chr${pos.chr}:${pos.start}-${pos.end}`:g.symbol;
   const L=[
-    ['NCBI Gene',`https://www.ncbi.nlm.nih.gov/gene/${g._id}`,'The official gene record: summary, location, related papers.'],
+    ['NCBI Gene',ez?`https://www.ncbi.nlm.nih.gov/gene/${ez}`
+       :`https://www.ncbi.nlm.nih.gov/gene/?term=${s}%5Bgene%5D+AND+human%5Borgn%5D`,
+      'The official gene record: summary, location, related papers.'],
     ['GenBank / RefSeq',`https://www.ncbi.nlm.nih.gov/nuccore/?term=${s}%5Bgene%5D+AND+human%5Borgn%5D+AND+refseq%5Bfilter%5D`,'The actual DNA and RNA sequences, ready to download (FASTA).'],
     ['UCSC Genome Browser',`https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${encodeURIComponent(ucscPos)}`,'See the gene on the chromosome, with its exons, variants and conservation.'],
     ens&&['Ensembl',`https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=${ens}`,'Transcripts, variants and comparisons with other species.'],
@@ -709,7 +718,10 @@ async function prefixMatches(term){
 
 function render(g){
   $('sym').textContent=g.symbol; $('name').textContent=g.name||'';
-  const tags=[TYPE[g.type_of_gene]||g.type_of_gene,'NCBI ID '+g._id,arr(g.ensembl)[0]?.gene].filter(Boolean);
+  // Without an Entrez ID the NCBI tag and the Ensembl tag were the same string
+  // printed twice, the first of them under the wrong name.
+  const ez=entrezOf(g);
+  const tags=[TYPE[g.type_of_gene]||g.type_of_gene,ez&&'NCBI ID '+ez,arr(g.ensembl)[0]?.gene].filter(Boolean);
   $('tags').innerHTML=tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('');
   const p=pickPos(g);
   if(p&&CHR[p.chr]){
