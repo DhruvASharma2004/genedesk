@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-o1SPOrHbH6IZvFX0cOhCt9bKbdhiaM0CFcNWBOOrly4=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ni4Teqm1Tfw1Y9sXj6z2dCKq8RnCXGW/JrutGvMGUnY=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -732,9 +732,19 @@ function render(g){
   if(p&&CHR[p.chr]){
     const mb=p.start/1e6, kb=((p.end-p.start)/1e3).toFixed(1), strand=p.strand===1?'forward':'reverse';
     $('mark').style.left=Math.min(99,Math.max(1,mb/CHR[p.chr]*100))+'%';
+    // A pseudoautosomal gene sits on X and Y at identical coordinates, because
+    // it is the same stretch of DNA on both. Naming only one of them
+    // contradicts the NCBI summary printed a few centimetres below, which says
+    // "PAR1 of X and Y chromosomes" -- and it invites the reader to assume
+    // X-linked inheritance, which is the one pattern these genes do not follow.
+    const twin=(p.chr==='X'||p.chr==='Y')&&arr(g.genomic_pos).some(
+      o=>o.chr===(p.chr==='X'?'Y':'X')&&o.start===p.start&&o.end===p.end);
     if(p.chr==='MT'){
       $('chrlabel').textContent='Mitochondrial DNA · 16,569 letters long (inherited from the mother)';
       $('chrnote').textContent=`Sits at position ${p.start.toLocaleString()}, spans ${(p.end-p.start).toLocaleString()} DNA letters, read from the ${strand} strand.`;
+    }else if(twin){
+      $('chrlabel').textContent='Chromosomes X and Y · the same stretch of DNA on both (pseudoautosomal)';
+      $('chrnote').textContent=`Sits at position ${mb.toFixed(2)} million on each of them, spans ${kb} thousand DNA letters, read from the ${strand} strand. Being present on X and Y alike, it is passed on like a gene on any other chromosome rather than in the X-linked pattern.`;
     }else{
       $('chrlabel').textContent=`Chromosome ${p.chr} · ${CHR[p.chr]} million letters long`;
       $('chrnote').textContent=`Sits at position ${mb.toFixed(2)} million, spans ${kb} thousand DNA letters, read from the ${strand} strand.`;

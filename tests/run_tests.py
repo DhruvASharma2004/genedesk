@@ -85,7 +85,9 @@ def route_all(route):
     if "mygene.info" in url:
         q = route.request.url.split("q=")[1].split("&")[0]
         q = __import__("urllib.parse", fromlist=["unquote"]).unquote_plus(q)
-        if "MT-CO1" in q:
+        if "SHOX" in q:
+            body = fixture("mygene_shox.json")
+        elif "MT-CO1" in q:
             body = fixture("mygene_mtco1.json")
         elif "TPTEP1" in q:
             body = fixture("mygene_tptep1.json")
@@ -561,6 +563,25 @@ def main():
             full = page.inner_text("#dcount")
             check("a complete list is not described as a top slice",
                   bool(re.search(r"top (\d+) of \1\b", full)), False)
+
+            print("\na gene on both sex chromosomes")
+            # SHOX sits in PAR1 at identical coordinates on X and Y. The panel
+            # named only X, while the summary below it said "X and Y".
+            gene_page(page, base, "SHOX", wait=7000)
+            lab = page.inner_text("#chrlabel")
+            check("the panel does not name one sex chromosome alone",
+                  lab.strip().lower().startswith("chromosome x"), False)
+            check("it names both", "x and y" in lab.lower(), True)
+            check("and does not contradict the summary on the same screen",
+                  "x and y" in page.inner_text("#summary").lower()
+                  and "x and y" in lab.lower(), True)
+            check("the note warns against reading it as X-linked",
+                  "x-linked" in page.inner_text("#chrnote").lower(), True)
+            # An ordinary X gene must not pick up the pseudoautosomal wording.
+            gene_page(page, base, "TP53", wait=7000)
+            check("an autosomal gene keeps its plain chromosome label",
+                  page.inner_text("#chrlabel").lower().startswith("chromosome 17"),
+                  True)
 
             print("\na gene on the mitochondrial chromosome")
             # UCSC calls it chrM, MyGene calls it MT, and hg38 has no chrMT.
