@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X7GxeyKmLM57I8N5wExvBHUOnN0jbWBPzGMxWeOWVFQ=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-m20kdWhwC5OacCWqa8utowsjivGR4xYxIrkuOie2igM=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -275,6 +275,13 @@ function done(el){el.removeAttribute('aria-busy')}
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>x==null?[]:Array.isArray(x)?x:[x];
+// Chromosome lengths in megabases, GRCh38. Checked entry by entry against
+// UCSC's own list of hg38 sequence sizes (api.genome.ucsc.edu/list/chromosomes)
+// on 2026-12-29: all 25 agree. They have to stay on the same assembly as
+// MyGene's genomic_pos, which is GRCh38 (its hg19 figures live in a separate
+// genomic_pos_hg19 field), and as the db=hg38 in the UCSC link. hg19 lengths
+// are close enough to look right -- chr1 is 249.25 there against 248.96 here --
+// so a mixed-up assembly would misplace the marker without looking wrong.
 const CHR={1:248.96,2:242.19,3:198.3,4:190.21,5:181.54,6:170.81,7:159.35,8:145.14,9:138.39,10:133.8,11:135.09,12:133.28,13:114.36,14:107.04,15:101.99,16:90.34,17:83.26,18:80.37,19:58.62,20:64.44,21:46.71,22:50.82,X:156.04,Y:57.23,MT:0.017};
 const TYPE={'protein-coding':'Protein-coding: makes a protein','ncRNA':'Non-coding RNA: makes RNA, not protein','pseudo':'Pseudogene: a broken copy of a gene',
   'snoRNA':'Small nucleolar RNA: makes RNA, not protein','snRNA':'Small nuclear RNA: makes RNA, not protein',

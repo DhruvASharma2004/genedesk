@@ -568,6 +568,25 @@ def main():
             check("a complete list is not described as a top slice",
                   bool(re.search(r"top (\d+) of \1\b", full)), False)
 
+            print("\nthe assembly the whole page assumes")
+            # Nothing was wrong here; these pin it. The page has three
+            # independent coordinate assumptions -- the CHR length map, db=hg38
+            # in the UCSC link, and gnomAD r4 -- and MyGene's genomic_pos is a
+            # fourth. hg19 lengths differ by under half a percent, so a swap
+            # would misplace the ideogram marker without looking wrong.
+            # CHR is not a global, so read it where the reader does: the
+            # label prints the value straight out of the map.
+            gene_page(page, base, "TP53", wait=7000)
+            ucsc = next((h for h in page.locator("#links a").evaluate_all(
+                "els => els.map(e => e.href)") if "genome.ucsc.edu" in h), "")
+            check("the UCSC link still names hg38", "db=hg38" in ucsc, True)
+            check("and carries this gene's GRCh38 coordinates",
+                  "chr17%3A7661779" in ucsc or "chr17:7661779" in ucsc, True)
+            lab = page.inner_text("#chrlabel")
+            check("the label gives chromosome 17 its hg38 length",
+                  "83.26 million" in lab, True)
+            check("not its hg19 length", "81.19" in lab or "81.2" in lab, False)
+
             print("\na gene that exists only on an alt haplotype")
             # Ensembl places HLA-V on HSCHR6_MHC_COX_CTG1. hg38 has no sequence
             # of that name; UCSC calls the same contig chr6_GL000250v2_alt.
