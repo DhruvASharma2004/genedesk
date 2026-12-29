@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-m20kdWhwC5OacCWqa8utowsjivGR4xYxIrkuOie2igM=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VY9j6eNvLGYNmXBF/dF/IRJRLzEoTdtI5G4jLBN24cQ=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -243,8 +243,8 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
         <ul class="glist" id="glist"></ul><div class="src" id="dcount"></div></div>
     </div>
     <div class="grid">
-      <div class="card"><h3>Features on record</h3><p class="why">What clinicians have recorded for this condition, each one tappable for the Human Phenotype Ontology's own definition. Alongside symptoms the list can hold inheritance patterns and typical age of onset. It is what has been seen, not a checklist: nobody has all of them, and someone can have the condition with none of them.</p><ul id="dphen"></ul><div class="src">Source: Human Phenotype Ontology via Open Targets</div></div>
-      <div class="card"><h3>More specific forms</h3><p class="why">Narrower conditions filed under this one. Tap to look one up, which often gives a sharper list of linked genes.</p><div class="alts" id="dkids"></div><div class="src">Source: EFO disease ontology via Open Targets</div></div>
+      <div class="card"><h3>Features on record</h3><p class="why">What clinicians have recorded for this condition, each one tappable for the Human Phenotype Ontology's own definition. Alongside symptoms the list can hold inheritance patterns and typical age of onset. It is what has been seen, not a checklist: nobody has all of them, and someone can have the condition with none of them.</p><ul id="dphen"></ul><div class="src" id="dphenct"></div><div class="src">Source: Human Phenotype Ontology via Open Targets</div></div>
+      <div class="card"><h3>More specific forms</h3><p class="why">Narrower conditions filed under this one. Tap to look one up, which often gives a sharper list of linked genes.</p><div class="alts" id="dkids"></div><div class="src" id="dkidsct"></div><div class="src">Source: EFO disease ontology via Open Targets</div></div>
       <div class="card"><h3>Drugs tested for this condition</h3><p class="why">Drugs recorded by Open Targets as having reached a clinical trial for this condition, by the furthest stage each got to. Reaching a trial is not evidence that a drug works: most fail, and some of these were tried years ago and abandoned. This is a record of what has been tried, not advice, and not a list of what to take.</p><button type="button" class="more" id="ddrugbtn">Show the drugs tested</button><div id="ddrugs"></div><div class="src" id="ddrugsrc"></div></div>
       <div class="card"><h3>Also called</h3><p class="why">Other names for the same condition. Useful for checking you have the right one, and for searching papers.</p><p id="dsyn"></p></div>
     </div>
@@ -981,6 +981,14 @@ async function diseaseShow(id,alts=[]){
     const ph=(x.phenotypes?.rows||[]).map(r=>r.phenotypeHPO).filter(h=>h&&h.name);
     const pl=$('dphen'); pl.innerHTML='';
     if(!ph.length) pl.innerHTML='<li>None recorded for this condition.</li>';
+    // The query has always asked for this count and the page always discarded
+    // it. Zellweger spectrum disorders has 306 features on record and this card
+    // showed eleven, with the gene card beside it honestly saying "top 15 of
+    // 2,249". A reader has no way to tell the short list is a slice.
+    const nPh=x.phenotypes?.count||0;
+    $('dphenct').textContent = !ph.length ? ''
+      : nPh>ph.length ? `Showing ${ph.length} of ${nPh.toLocaleString()} features on record.`
+      : `All ${ph.length} ${ph.length===1?'feature':'features'} on record.`;
     // Printed in full these definitions run to several screens and swamp the
     // page, so each feature reuses the glossary popover: tap the name, read the
     // definition. Same gesture the rest of the site already teaches.
@@ -997,6 +1005,12 @@ async function diseaseShow(id,alts=[]){
     const kids=(x.children||[]).filter(c=>c&&c.name);
     const kb=$('dkids'); kb.innerHTML='';
     if(!kids.length) kb.textContent='None: this is already the most specific term on record.';
+    // slice(0,12) quietly dropped the thirteenth and any after it. The full
+    // list is already here, so the total needs no extra request.
+    const shownKids=Math.min(kids.length,12);
+    $('dkidsct').textContent = !kids.length ? ''
+      : kids.length>shownKids ? `Showing ${shownKids} of ${kids.length}.`
+      : '';
     kids.slice(0,12).forEach(c=>{
       const b=document.createElement('button'); b.type='button'; b.textContent=c.name;
       b.addEventListener('click',()=>{diseaseShow(c.id);scrollTo(0,0)});

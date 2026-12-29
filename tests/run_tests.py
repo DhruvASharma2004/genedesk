@@ -146,6 +146,10 @@ def route_all(route):
         elif "drugAndClinicalCandidates" in post:
             body = fixture("ot_drugs_empty.json" if "MONDO_0006777" in post
                            else "ot_drugs.json")
+        elif "MONDO_0005148" in post:
+            body = fixture("ot_disease_complete.json")
+        elif "MONDO_0019609" in post:
+            body = fixture("ot_disease_big.json")
         elif "MONDO_0006777" in post:
             body = fixture("ot_disease_empty.json")
         else:
@@ -179,6 +183,15 @@ def serve(directory):
 
 # --------------------------------------------------------------------- checks
 _nav = [0]
+
+
+def text_of(page, sel):
+    """Text of a selector, or a marker if it is not on the page at all.
+
+    inner_text waits 30s and aborts the run when an element is missing, which
+    turns 'someone deleted this element' into a hang instead of a failure.
+    """
+    return page.inner_text(sel) if page.locator(sel).count() else "(no such element)"
 
 
 def gene_page(page, base, term, wait=6000):
@@ -567,6 +580,36 @@ def main():
             full = page.inner_text("#dcount")
             check("a complete list is not described as a top slice",
                   bool(re.search(r"top (\d+) of \1\b", full)), False)
+
+            print("\na disease with far more on record than fits")
+            # Zellweger spectrum disorders: 306 features on record, 13 narrower
+            # forms. The gene card said "top 15 of 2,249" while these two showed
+            # 11 and 12 as though that were everything.
+            page.goto(f"{base}/?e=1#disease=MONDO_0019609")
+            page.wait_for_timeout(8000)
+            check("the disease renders", page.inner_text("#dname"),
+                  "Zellweger spectrum disorders")
+            # One of the twelve rows has a null phenotypeHPO, so eleven render.
+            check("eleven features are listed",
+                  page.locator("#dphen li").count(), 11)
+            check("and the card says how many are on record",
+                  text_of(page, "#dphenct").lower(),
+                  "showing 11 of 306 features on record.")
+            check("twelve narrower forms are shown",
+                  page.locator("#dkids button").count(), 12)
+            check("and the thirteenth is no longer dropped in silence",
+                  text_of(page, "#dkidsct").lower(), "showing 12 of 13.")
+
+            # A disease whose lists fit entirely must not claim to be a slice.
+            page.goto(f"{base}/?e=2#disease=MONDO_0005148")
+            page.wait_for_timeout(8000)
+            ct = text_of(page, "#dphenct").lower()
+            check("a complete feature list is not called a slice",
+                  "showing" in ct, False)
+            check("it is named as complete instead",
+                  ct, "all 5 features on record.")
+            check("and a disease with no narrower forms says nothing of counts",
+                  text_of(page, "#dkidsct").strip(), "")
 
             print("\nthe assembly the whole page assumes")
             # Nothing was wrong here; these pin it. The page has three
