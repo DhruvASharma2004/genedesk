@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ni4Teqm1Tfw1Y9sXj6z2dCKq8RnCXGW/JrutGvMGUnY=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zJHRPc3elUR2/YTed4QlhcvTd94fq/brbUnfS8OPavY=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -445,13 +445,19 @@ function links(g,u){
   // the 37 mitochondrial genes linked to a chromosome that does not exist. The
   // location panel above already has its own MT branch; this did not.
   const ucscChr=c=>String(c)==='MT'?'M':c;
-  const ucscPos=pos?`chr${ucscChr(pos.chr)}:${pos.start}-${pos.end}`:g.symbol;
+  const ucscPos=pos&&`chr${ucscChr(pos.chr)}:${pos.start}-${pos.end}`;
   const L=[
     ['NCBI Gene',ez?`https://www.ncbi.nlm.nih.gov/gene/${ez}`
        :`https://www.ncbi.nlm.nih.gov/gene/?term=${s}%5Bgene%5D+AND+human%5Borgn%5D`,
       'The official gene record: summary, location, related papers.'],
     ['GenBank / RefSeq',`https://www.ncbi.nlm.nih.gov/nuccore/?term=${s}%5Bgene%5D+AND+human%5Borgn%5D+AND+refseq%5Bfilter%5D`,'The actual DNA and RNA sequences, ready to download (FASTA).'],
-    ['UCSC Genome Browser',`https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${encodeURIComponent(ucscPos)}`,'See the gene on the chromosome, with its exons, variants and conservation.'],
+    // Without coordinates this card cannot keep its promise, and the old
+    // fallback put the bare symbol in ?position=, relying on UCSC resolving it.
+    // The seven antigen-receptor loci (TRA, TRB, TRG, TRD, IGH, IGK, IGL) have
+    // no genomic_pos at all, because a V(D)J locus has no one fixed span. Drop
+    // the link there, as the page already drops Ensembl, UniProt and gnomAD
+    // when their identifiers are missing.
+    ucscPos&&['UCSC Genome Browser',`https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${encodeURIComponent(ucscPos)}`,'See the gene on the chromosome, with its exons, variants and conservation.'],
     ens&&['Ensembl',`https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=${ens}`,'Transcripts, variants and comparisons with other species.'],
     u&&['UniProt',`https://www.uniprot.org/uniprotkb/${u}/entry`,'Everything about the protein: function, structure, modifications.'],
     u&&['AlphaFold',`https://alphafold.ebi.ac.uk/entry/${u}`,'A predicted 3D structure of the protein.'],

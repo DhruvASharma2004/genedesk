@@ -85,7 +85,9 @@ def route_all(route):
     if "mygene.info" in url:
         q = route.request.url.split("q=")[1].split("&")[0]
         q = __import__("urllib.parse", fromlist=["unquote"]).unquote_plus(q)
-        if "SHOX" in q:
+        if "TRB" in q and "TPTEP1" not in q:
+            body = fixture("mygene_trb.json")
+        elif "SHOX" in q:
             body = fixture("mygene_shox.json")
         elif "MT-CO1" in q:
             body = fixture("mygene_mtco1.json")
@@ -563,6 +565,28 @@ def main():
             full = page.inner_text("#dcount")
             check("a complete list is not described as a top slice",
                   bool(re.search(r"top (\d+) of \1\b", full)), False)
+
+            print("\na locus with no coordinates at all")
+            # A V(D)J locus has no single span, so MyGene reports no
+            # genomic_pos. The UCSC card cannot keep its promise without one.
+            gene_page(page, base, "TRB", wait=7000)
+            check("the page still renders", page.inner_text("#sym"), "TRB")
+            check("the location panel says so rather than guessing",
+                  page.inner_text("#chrlabel"), "Location not available")
+            hrefs = page.locator("#links a").evaluate_all(
+                "els => els.map(e => e.href)")
+            check("no UCSC link is offered without coordinates",
+                  any("genome.ucsc.edu" in h for h in hrefs), False)
+            check("and none carries a bare symbol as a position",
+                  any("position=TRB" in h for h in hrefs), False)
+            # Not a guessed floor: TRB has no Ensembl, UniProt or OMIM entry
+            # either, so exactly the six symbol-keyed links should survive.
+            hosts = sorted({h.split("/")[2] for h in hrefs})
+            check("the links that need only a symbol survive",
+                  hosts, ["gtexportal.org", "pubmed.ncbi.nlm.nih.gov",
+                          "www.genecards.org", "www.ncbi.nlm.nih.gov"])
+            check("six of them, with nothing silently dropped",
+                  len(hrefs), 6)
 
             print("\na gene on both sex chromosomes")
             # SHOX sits in PAR1 at identical coordinates on X and Y. The panel
