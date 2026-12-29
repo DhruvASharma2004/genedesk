@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VY9j6eNvLGYNmXBF/dF/IRJRLzEoTdtI5G4jLBN24cQ=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GSzWHe6EouyhAimHq7cRv0CKvhZdn++qzWU4kADLTZQ=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -227,7 +227,7 @@ footer .note{text-transform:none;letter-spacing:0;font-weight:300;font-size:12.5
       <div class="card"><h3>Where in the body</h3><p class="why">Whether this gene is switched on everywhere or mainly in one place, measured across human tissues, single cells and blood cells.</p><div id="gtex"></div><div class="src">Source: Human Protein Atlas</div></div>
       <div class="card"><h3>Variants reported in this gene</h3><p class="why">How many DNA changes in this gene labs have submitted to ClinVar, and what they concluded about each. These are records, not how common the changes are in people: a variant with one report counts the same as one with fifty, a variant can appear in two rows when labs disagree, and almost everyone carries none of the disease-causing ones. It says nothing about any individual.</p><div id="cvar">Counting…</div><div class="src" id="cvarsrc"></div></div>
       <div class="card"><h3>Linked diseases</h3><p class="why">Conditions where changes (mutations) in this gene are known to play a role. Tap one to see the genes linked to it.</p><ul id="dis"></ul><div class="src">Source: UniProt</div></div>
-      <div class="card"><h3>Biological processes</h3><p class="why">Gene Ontology (GO) terms: a standard vocabulary for the jobs genes take part in.</p><ul id="go"></ul><div class="src">Source: Gene Ontology via MyGene.info</div></div>
+      <div class="card"><h3>Biological processes</h3><p class="why">Gene Ontology (GO) terms: a standard vocabulary for the jobs genes take part in.</p><ul id="go"></ul><div class="src" id="goct"></div><div class="src">Source: Gene Ontology via MyGene.info</div></div>
       <div class="card"><h3>Also known as</h3><p class="why">Older or alternative names. Useful when searching papers.</p><p id="alias"></p></div>
     </div>
     <section class="deep"><h2>Go deeper: this gene on each database</h2>
@@ -776,8 +776,17 @@ function render(g){
   }else{$('chrlabel').textContent='Location not available';$('chrbar').classList.add('hidden');$('chrnote').textContent=''}
   if(g.summary) shortText($('summary'),cleanNCBI(g.summary));
   else $('summary').textContent='NCBI has no written summary for this gene yet. That usually means it is less studied. Try the UniProt panel or PubMed.';
-  const bp=[...new Set(arr(g.go?.BP).map(x=>x.term))].slice(0,8);
+  // TP53 has 76 distinct GO biological-process terms and this card shows
+  // eight. Under a heading reading "Biological processes" that looked like the
+  // whole answer -- the steepest cut on the page, and the only one the test
+  // fixtures could never have caught, because capturing them trimmed go.BP to
+  // five rows apiece.
+  const allBp=[...new Set(arr(g.go?.BP).map(x=>x.term).filter(Boolean))];
+  const bp=allBp.slice(0,8);
   list($('go'),bp,'No processes recorded');
+  $('goct').textContent = !bp.length ? ''
+    : allBp.length>bp.length ? `Showing ${bp.length} of ${allBp.length} processes on record.`
+    : `All ${bp.length} ${bp.length===1?'process':'processes'} on record.`;
   $('alias').textContent=arr(g.alias).join(', ')||'No other names recorded.';
   waiting($('func'),'Reading the protein entry…');
   list($('loc'),[],'Reading the protein entry…'); list($('dis'),[],'Reading the protein entry…');
@@ -1028,7 +1037,11 @@ async function diseaseShow(id,alts=[]){
       .filter(t=>t && !/^\[/.test(t) && !/,/.test(t) && !/\(disorder|NOS\)|, NOS$/i.test(t))
       .filter(t=>!(t.length>4 && t===t.toUpperCase()))
       .filter(t=>{const k=t.toLowerCase().replace(/[^a-z0-9]+/g,''); return !seenSyn.has(k) && seenSyn.add(k)});
-    $('dsyn').textContent=syn.length?syn.slice(0,12).join(' · '):'No other names on record.';
+    // Type 2 diabetes carries 47 of these; twelve were shown and the rest
+    // vanished. A trailing count reads better here than a line of its own.
+    $('dsyn').textContent=syn.length
+      ?syn.slice(0,12).join(' · ')+(syn.length>12?` · and ${syn.length-12} more`:'')
+      :'No other names on record.';
 
     // 441 drug rows for Alzheimer disease, 1,032 for breast cancer: a third of
     // a megabyte that most readers will not open. Fetched only when asked for.

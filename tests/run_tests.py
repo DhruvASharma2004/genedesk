@@ -581,6 +581,21 @@ def main():
             check("a complete list is not described as a top slice",
                   bool(re.search(r"top (\d+) of \1\b", full)), False)
 
+            print("\nlists on the gene page that are only a slice")
+            # The fixtures could not have caught this: capturing them trimmed
+            # go.BP to five rows, so no test gene ever had more than eight
+            # terms. TP53 really has 76.
+            gene_page(page, base, "TP53", wait=7000)
+            check("eight processes are listed", page.locator("#go li").count(), 8)
+            check("and the card says how many there are",
+                  text_of(page, "#goct").lower(),
+                  "showing 8 of 76 processes on record.")
+            # A gene whose list fits must not be described as a slice.
+            gene_page(page, base, "MALAT1", wait=7000)
+            ct = text_of(page, "#goct").lower()
+            check("a single process is not called a slice", "showing" in ct, False)
+            check("and is counted in the singular", ct, "all 1 process on record.")
+
             print("\na disease with far more on record than fits")
             # Zellweger spectrum disorders: 306 features on record, 13 narrower
             # forms. The gene card said "top 15 of 2,249" while these two showed
@@ -610,6 +625,16 @@ def main():
                   ct, "all 5 features on record.")
             check("and a disease with no narrower forms says nothing of counts",
                   text_of(page, "#dkidsct").strip(), "")
+            # 47 synonyms, twelve shown; the rest used to vanish.
+            syn = page.inner_text("#dsyn")
+            # 47 raw terms in the fixture, 19 after the card's filters keep
+            # only exact synonyms and drop bracketed, comma-bearing, NOS and
+            # shouty ones -- so twelve show and seven are hidden. Hard-coded
+            # deliberately: if those filters change, this should fail.
+            check("the hidden synonyms are accounted for",
+                  "and 7 more" in syn, True)
+            check("and only twelve are actually listed",
+                  len(syn.split(" \u00b7 ")) - 1, 12)
 
             print("\nthe assembly the whole page assumes")
             # Nothing was wrong here; these pin it. The page has three
