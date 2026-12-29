@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9P4GYOC2+273WckW8vHtX2lFq6oyR5hnIOFCi9hVQHs=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-o1SPOrHbH6IZvFX0cOhCt9bKbdhiaM0CFcNWBOOrly4=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -440,7 +440,12 @@ const entrezOf=g=>/^[0-9]+$/.test(String(g.entrezgene??g._id??'')) ? String(g.en
 function links(g,u){
   const s=encodeURIComponent(g.symbol), ens=arr(g.ensembl)[0]?.gene, pos=pickPos(g);
   const ez=entrezOf(g);
-  const ucscPos=pos?`chr${pos.chr}:${pos.start}-${pos.end}`:g.symbol;
+  // UCSC names the mitochondrial chromosome chrM; MyGene and Ensembl call it
+  // MT. hg38 holds 711 sequences and chrMT is not one of them, so every one of
+  // the 37 mitochondrial genes linked to a chromosome that does not exist. The
+  // location panel above already has its own MT branch; this did not.
+  const ucscChr=c=>String(c)==='MT'?'M':c;
+  const ucscPos=pos?`chr${ucscChr(pos.chr)}:${pos.start}-${pos.end}`:g.symbol;
   const L=[
     ['NCBI Gene',ez?`https://www.ncbi.nlm.nih.gov/gene/${ez}`
        :`https://www.ncbi.nlm.nih.gov/gene/?term=${s}%5Bgene%5D+AND+human%5Borgn%5D`,

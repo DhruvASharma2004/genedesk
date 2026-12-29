@@ -85,7 +85,9 @@ def route_all(route):
     if "mygene.info" in url:
         q = route.request.url.split("q=")[1].split("&")[0]
         q = __import__("urllib.parse", fromlist=["unquote"]).unquote_plus(q)
-        if "TPTEP1" in q:
+        if "MT-CO1" in q:
+            body = fixture("mygene_mtco1.json")
+        elif "TPTEP1" in q:
             body = fixture("mygene_tptep1.json")
         elif "LINC00115" in q:
             body = fixture("mygene_linc00115.json")
@@ -559,6 +561,21 @@ def main():
             full = page.inner_text("#dcount")
             check("a complete list is not described as a top slice",
                   bool(re.search(r"top (\d+) of \1\b", full)), False)
+
+            print("\na gene on the mitochondrial chromosome")
+            # UCSC calls it chrM, MyGene calls it MT, and hg38 has no chrMT.
+            gene_page(page, base, "MT-CO1", wait=7000)
+            hrefs = page.locator("#links a").evaluate_all(
+                "els => els.map(e => e.href)")
+            ucsc = next((h for h in hrefs if "genome.ucsc.edu" in h), "")
+            check("the UCSC link does not use a chromosome hg38 lacks",
+                  "chrMT" in ucsc, False)
+            check("it uses chrM, with the gene's real coordinates",
+                  "chrM%3A5904-7445" in ucsc or "chrM:5904-7445" in ucsc, True)
+            # The location panel had its own MT branch all along; keep it.
+            check("and the location panel still names mitochondrial DNA",
+                  "mitochondrial dna" in page.inner_text("#chrlabel").lower(),
+                  True)
 
             print("\ngenes that are neither protein-coding nor functional RNA")
             # The MALAT1 fix answered "does it make a protein?" with "No, it
