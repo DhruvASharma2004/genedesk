@@ -114,7 +114,11 @@ def route_all(route):
     elif "eutils.ncbi.nlm.nih.gov" in url:
         if SLOW_CLINVAR:
             __import__("time").sleep(SLOW_CLINVAR)
-        if "clinsig+pathogenic" in url or "clinsig%20pathogenic" in url:
+        if "TPTEP1" in url:
+            # Every bucket is zero for this gene, which is what the live page
+            # shows. clinvar_zero.json had been sitting here unused.
+            body = fixture("clinvar_zero.json")
+        elif "clinsig+pathogenic" in url or "clinsig%20pathogenic" in url:
             body = fixture("clinvar_pathogenic.json")
         elif "clinsig+vus" in url or "clinsig%20vus" in url:
             body = fixture("clinvar_vus.json")
@@ -568,6 +572,15 @@ def main():
                   "pseudogene" in fn, True)
             check("and the heading still asks rather than asserts",
                   page.inner_text("#funch"), "Does it make a protein?")
+            # Neither of these cards had ever been rendered empty. Both turned
+            # out to read correctly on the live page; these hold them there.
+            check("a gene with no GO terms says so plainly",
+                  page.inner_text("#go").lower(), "no processes recorded")
+            cv = page.inner_text("#cvar").lower()
+            check("a gene with no ClinVar variants says so in a sentence",
+                  "no variant in this gene has been submitted" in cv, True)
+            check("and prints no row of zero counts",
+                  any(ch.isdigit() for ch in cv), False)
 
             # MyGene omits type_of_gene for plenty of genes. Saying "No, it
             # makes RNA" there invents a fact; so does saying it makes a protein.
