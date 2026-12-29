@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ifBo7uAGioGW3siwcNHkB+71LX6+AZgC39PclHx+s8o=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Vd3QN9wHytOYsy8fuA8ThLSoyqrpfvnVqeP9FQzxsh0=' 'sha256-ORv7BTC7oGil2jCSsCE/OOyQ/0++2Yep/0AtPlg4hVU='; connect-src https://eutils.ncbi.nlm.nih.gov https://mygene.info https://rest.uniprot.org https://api.platform.opentargets.org https://www.proteinatlas.org; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GeneDesk — genes in plain language</title>
@@ -276,7 +276,14 @@ function done(el){el.removeAttribute('aria-busy')}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>x==null?[]:Array.isArray(x)?x:[x];
 const CHR={1:248.96,2:242.19,3:198.3,4:190.21,5:181.54,6:170.81,7:159.35,8:145.14,9:138.39,10:133.8,11:135.09,12:133.28,13:114.36,14:107.04,15:101.99,16:90.34,17:83.26,18:80.37,19:58.62,20:64.44,21:46.71,22:50.82,X:156.04,Y:57.23,MT:0.017};
-const TYPE={'protein-coding':'Protein-coding: makes a protein','ncRNA':'Non-coding RNA: makes RNA, not protein','pseudo':'Pseudogene: a broken copy of a gene'};
+const TYPE={'protein-coding':'Protein-coding: makes a protein','ncRNA':'Non-coding RNA: makes RNA, not protein','pseudo':'Pseudogene: a broken copy of a gene',
+  'snoRNA':'Small nucleolar RNA: makes RNA, not protein','snRNA':'Small nuclear RNA: makes RNA, not protein',
+  'rRNA':'Ribosomal RNA: makes RNA, not protein','tRNA':'Transfer RNA: makes RNA, not protein',
+  'scRNA':'Small cytoplasmic RNA: makes RNA, not protein','miscRNA':'Makes RNA, not protein',
+  'unknown':'Gene type not recorded','other':'Gene type not recorded','biological-region':'A marked region, not a gene that makes a product'};
+// The types above that genuinely transcribe a working RNA. 'pseudo' is not one
+// of them, and neither is an absent field.
+const RNA_TYPES=['ncRNA','snoRNA','snRNA','rRNA','tRNA','scRNA','miscRNA'];
 
 function status(msg,err){const s=$('status');s.textContent=msg;s.className='status'+(err?' err':'');s.classList.remove('hidden')}
 // Show the first couple of sentences, with a "Show more" toggle for the rest
@@ -550,22 +557,38 @@ async function lookup(term){
     // Do not head a card "What its protein does" for a gene the page has just
     // labelled as making RNA and not protein. A reader told both things on one
     // screen is left working out which one is true.
-    const coding=g.type_of_gene==='protein-coding';
+    //
+    // "Not protein-coding" is three different facts, and only one of them is
+    // "makes a functional RNA". A pseudogene is a broken copy that makes no
+    // working product, and for plenty of genes NCBI records no type at all --
+    // MyGene simply omits the field. Answering "does it make a protein?" with
+    // "No, it makes RNA" in either case states something no source said.
+    const kind = g.type_of_gene==='protein-coding' ? 'coding'
+               : RNA_TYPES.includes(g.type_of_gene) ? 'rna'
+               : g.type_of_gene==='pseudo' ? 'pseudo'
+               : 'unsaid';
+    const coding=kind==='coding';
     $('funch').textContent=coding?'What its protein does':'Does it make a protein?';
     $('funcw').textContent=coding
       ?'Most genes are instructions for building a protein. This is what that protein does in the cell.'
-      :'Most genes are instructions for building a protein. Some are not.';
+      :kind==='unsaid'
+        ?'Most genes are instructions for building a protein. Whether this one does is not recorded.'
+        :'Most genes are instructions for building a protein. Some are not.';
     $('loch').textContent=coding?'Where in the cell':'Where in the cell it works';
     $('locw').textContent=coding
       ?'Which part of the cell the protein works in.'
-      :'Which part of the cell this gene\u2019s product works in.';
+      :kind==='unsaid'
+        ?'Which part of the cell this gene is active in.'
+        :'Which part of the cell this gene\u2019s product works in.';
     if(u) loadProtein(u);
     else {
       done($('func'));
-      $('func').textContent=coding
-        ?'No reviewed protein entry in UniProt for this gene yet.'
-        :'No. This gene makes RNA that does its job as RNA, rather than being translated into a protein.';
-      list($('loc'),[],coding?'Not recorded':'Not recorded for non-coding genes');
+      $('func').textContent=
+          kind==='coding' ? 'No reviewed protein entry in UniProt for this gene yet.'
+        : kind==='rna'    ? 'No. This gene makes RNA that does its job as RNA, rather than being translated into a protein.'
+        : kind==='pseudo' ? 'No. This is a pseudogene: a copy of another gene that has lost the ability to make a working protein.'
+        : 'Not recorded. NCBI lists no gene type for this one and UniProt has no reviewed protein entry, so neither source answers this.';
+      list($('loc'),[],kind==='rna'?'Not recorded for non-coding genes':'Not recorded');
       list($('dis'),[],'None listed in UniProt');
     }
     // The ambiguity notice already says which gene is being shown and why, at

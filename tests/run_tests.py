@@ -85,7 +85,11 @@ def route_all(route):
     if "mygene.info" in url:
         q = route.request.url.split("q=")[1].split("&")[0]
         q = __import__("urllib.parse", fromlist=["unquote"]).unquote_plus(q)
-        if "MALAT1" in q:
+        if "TPTEP1" in q:
+            body = fixture("mygene_tptep1.json")
+        elif "LINC00115" in q:
+            body = fixture("mygene_linc00115.json")
+        elif "MALAT1" in q:
             body = fixture("mygene_malat1.json")
         elif q.startswith("symbol:") and q.endswith("*"):
             body = (fixture("mygene_brca_prefix.json") if "BRCA" in q.upper()
@@ -128,7 +132,8 @@ def route_all(route):
             body = fixture("ot_search.json" if any(k in term for k in known)
                            else "ot_search_empty.json")
         elif "drugAndClinicalCandidates" in post:
-            body = fixture("ot_drugs.json")
+            body = fixture("ot_drugs_empty.json" if "MONDO_0006777" in post
+                           else "ot_drugs.json")
         elif "MONDO_0006777" in post:
             body = fixture("ot_disease_empty.json")
         else:
@@ -527,6 +532,16 @@ def main():
             # CSS uppercases this line, so compare case-insensitively.
             check("and says plainly that nothing is linked",
                   "no gene has been linked" in dc.lower(), True)
+            # The drugs card loads on click, so its empty branch had never run.
+            page.click("#ddrugbtn")
+            page.wait_for_timeout(2500)
+            dd = page.inner_text("#ddrugs").lower()
+            check("an empty drug list is explained, not left blank",
+                  "no drug has reached a clinical trial" in dd, True)
+            check("and the button that would reopen it is gone",
+                  page.locator("#ddrugbtn").is_hidden(), True)
+            check("no count of zero drugs is printed",
+                  "0 drugs" in dd, False)
             check("absent phenotypes are explained",
                   "None recorded" in page.inner_text("#dphen"), True)
             check("so is the absence of more specific forms",
@@ -540,6 +555,33 @@ def main():
             full = page.inner_text("#dcount")
             check("a complete list is not described as a top slice",
                   bool(re.search(r"top (\d+) of \1\b", full)), False)
+
+            print("\ngenes that are neither protein-coding nor functional RNA")
+            # The MALAT1 fix answered "does it make a protein?" with "No, it
+            # makes RNA that does its job as RNA" for everything non-coding.
+            # That is true of a lncRNA and false of the other two cases.
+            gene_page(page, base, "TPTEP1", wait=7000)
+            fn = page.inner_text("#func").lower()
+            check("a pseudogene is not described as making working RNA",
+                  "does its job as rna" in fn, False)
+            check("it is named as a pseudogene instead",
+                  "pseudogene" in fn, True)
+            check("and the heading still asks rather than asserts",
+                  page.inner_text("#funch"), "Does it make a protein?")
+
+            # MyGene omits type_of_gene for plenty of genes. Saying "No, it
+            # makes RNA" there invents a fact; so does saying it makes a protein.
+            gene_page(page, base, "LINC00115", wait=7000)
+            fn = page.inner_text("#func").lower()
+            check("an unrecorded gene type is not reported as making RNA",
+                  "does its job as rna" in fn, False)
+            check("it says the sources do not answer",
+                  "not recorded" in fn, True)
+            check("the why-line does not claim it is non-coding either",
+                  "not recorded" in page.inner_text("#funcw").lower(), True)
+            check("a gene with no NCBI summary explains the gap",
+                  "no written summary" in page.inner_text("#summary").lower(),
+                  True)
 
             print("\ndisease page links")
             # Five of the six links here used to be name searches. Open Targets
